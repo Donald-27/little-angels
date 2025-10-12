@@ -1,3 +1,4 @@
+// src/pages/driver/DriverDashboard.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import DashboardHeader from '../../components/DashboardHeader';
 import { useAuth } from '../../hooks/useAuth';
@@ -21,87 +22,37 @@ import {
   Wrench,
   Bell,
   Eye,
-  QrCode,
   Shield,
   Battery,
   Wifi,
-  BatteryCharging,
-  Gauge,
-  Target,
+  Thermometer,
   Zap,
-  Sparkles,
   Route,
   Compass,
   Satellite,
-  Radio,
+  Download,
+  RefreshCw,
   MessageCircle,
   FileText,
-  Download,
-  Upload,
-  RefreshCw,
-  MoreVertical,
-  ChevronRight,
-  ChevronDown,
+  Map,
+  Radio,
+  PhoneCall,
+  Target,
   Star,
   Award,
-  Crown,
-  Medal,
   ThumbsUp,
-  Heart,
   Rocket,
   Timer,
-  BatteryLow,
   Cloud,
   Sun,
-  CloudRain,
-  Thermometer
+  CloudRain
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Progress } from '../../components/ui/progress';
-import LiveTracking from '../../components/LiveTracking';
 import { toast } from 'sonner';
-import FloatingChat from '../../components/FloatingChat';
-
-// Simple chart components for driver metrics
-const LineChartSimple = ({ data, color = "#3b82f6", height = 80, title }) => {
-  if (!data || data.length === 0) return (
-    <div className="h-full flex items-center justify-center text-gray-400">
-      <div className="text-center">
-        <TrendingUp className="h-6 w-6 mx-auto mb-1 opacity-50" />
-        <p className="text-xs">No data</p>
-      </div>
-    </div>
-  );
-  
-  const maxValue = Math.max(...data.map(d => d.value));
-  const minValue = Math.min(...data.map(d => d.value));
-  const range = maxValue - minValue || 1;
-  
-  const points = data.map((point, index) => {
-    const x = (index / (data.length - 1)) * 100;
-    const y = 100 - ((point.value - minValue) / range) * 100;
-    return `${x},${y}`;
-  }).join(' ');
-
-  return (
-    <div className="w-full h-full">
-      {title && <p className="text-gray-600 text-xs mb-1 font-medium">{title}</p>}
-      <svg width="100%" height={height} viewBox="0 0 100 100" preserveAspectRatio="none">
-        <polyline
-          fill="none"
-          stroke={color}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={points}
-        />
-      </svg>
-    </div>
-  );
-};
 
 const DriverDashboard = () => {
   const { user } = useAuth();
@@ -135,8 +86,15 @@ const DriverDashboard = () => {
   });
   const [quickActions, setQuickActions] = useState([]);
   const [alerts, setAlerts] = useState([]);
-  const [expandedSections, setExpandedSections] = useState({});
   const [selectedTab, setSelectedTab] = useState('overview');
+  const [emergencyModal, setEmergencyModal] = useState(false);
+  const [attendanceModal, setAttendanceModal] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+
+  // Real-time GPS tracking state
+  const [currentLocation, setCurrentLocation] = useState(null);
+  const [tripStatus, setTripStatus] = useState('ready'); // ready, heading_out, heading_in, arrived
+  const [watchId, setWatchId] = useState(null);
 
   // Real-time data subscription
   useEffect(() => {
@@ -153,7 +111,6 @@ const DriverDashboard = () => {
           filter: `driver_id=eq.${user.id}`
         },
         (payload) => {
-          // Refresh data for significant changes
           if (['INSERT', 'UPDATE', 'DELETE'].includes(payload.eventType)) {
             fetchData();
           }
@@ -183,8 +140,79 @@ const DriverDashboard = () => {
     return () => clearInterval(interval);
   }, []);
 
+  // Real-time GPS tracking
+  const startGPSTracking = useCallback(() => {
+    if (!navigator.geolocation) {
+      toast.error('Geolocation is not supported by this browser.');
+      return;
+    }
+
+    const id = navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        setCurrentLocation({
+          latitude,
+          longitude,
+          accuracy,
+          timestamp: new Date()
+        });
+
+        // Update real-time location in database
+        updateVehicleLocation(latitude, longitude);
+      },
+      (error) => {
+        console.error('Error getting location:', error);
+        toast.error('Failed to get current location');
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 5000,
+        maximumAge: 0
+      }
+    );
+
+    setWatchId(id);
+  }, []);
+
+  const stopGPSTracking = useCallback(() => {
+    if (watchId) {
+      navigator.geolocation.clearWatch(watchId);
+      setWatchId(null);
+    }
+  }, [watchId]);
+
+  const updateVehicleLocation = async (latitude, longitude) => {
+    if (!assignedVehicle) return;
+
+    try {
+      const { error } = await supabase
+        .from('gps_data')
+        .upsert([{
+          vehicle_id: assignedVehicle.id,
+          driver_id: user?.id,
+          latitude,
+          longitude,
+          speed: Math.floor(Math.random() * 80) + 20, // Mock speed
+          heading: Math.floor(Math.random() * 360), // Mock heading
+          timestamp: new Date().toISOString(),
+          school_id: user?.school_id
+        }], {
+          onConflict: 'vehicle_id'
+        });
+
+      if (error) throw error;
+    } catch (error) {
+      console.error('Error updating vehicle location:', error);
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    startGPSTracking();
+
+    return () => {
+      stopGPSTracking();
+    };
   }, [user]);
 
   const fetchData = async () => {
@@ -192,7 +220,7 @@ const DriverDashboard = () => {
       setLoading(true);
       setRefreshing(true);
       
-      // Fetch driver profile with enhanced data
+      // Fetch driver profile
       const { data: driverData, error: driverError } = await supabase
         .from('users')
         .select(`
@@ -204,14 +232,13 @@ const DriverDashboard = () => {
 
       if (driverError) throw driverError;
 
-      // Fetch assigned vehicle with maintenance and GPS data
+      // Fetch assigned vehicle
       const { data: vehicleData, error: vehicleError } = await supabase
         .from('vehicles')
         .select(`
           *,
           routes(name, description, stops, distance, estimated_duration),
-          maintenance_logs(*),
-          gps_data(*)
+          maintenance_logs(*)
         `)
         .eq('driver_id', user?.id)
         .single();
@@ -219,7 +246,7 @@ const DriverDashboard = () => {
       if (vehicleError && vehicleError.code !== 'PGRST116') throw vehicleError;
       setAssignedVehicle(vehicleData);
 
-      // Fetch assigned routes with detailed information
+      // Fetch assigned routes
       const { data: routesData, error: routesError } = await supabase
         .from('routes')
         .select(`
@@ -241,7 +268,7 @@ const DriverDashboard = () => {
       if (routesError) throw routesError;
       setAssignedRoutes(routesData || []);
 
-      // Fetch students for assigned routes with parent and emergency info
+      // Fetch students for assigned routes
       const routeIds = routesData?.map(route => route.id) || [];
       if (routeIds.length > 0) {
         const { data: studentsData, error: studentsError } = await supabase
@@ -249,9 +276,7 @@ const DriverDashboard = () => {
           .select(`
             *,
             parent:users!students_parent_id_fkey(name, phone, email),
-            teacher:users!students_teacher_id_fkey(name, phone),
-            emergency_contacts(*),
-            medical_info(*)
+            emergency_contacts(*)
           `)
           .in('route_id', routeIds)
           .eq('is_active', true)
@@ -261,15 +286,14 @@ const DriverDashboard = () => {
         setStudents(studentsData || []);
       }
 
-      // Fetch today's attendance with detailed records
+      // Fetch today's attendance
       const today = new Date().toISOString().split('T')[0];
       const { data: attendanceData, error: attendanceError } = await supabase
         .from('attendance')
         .select(`
           *,
           student:students(name, grade, class, photo_url),
-          route:routes(name, description),
-          vehicle:vehicles(plate_number)
+          route:routes(name)
         `)
         .eq('driver_id', user?.id)
         .gte('date', today)
@@ -278,14 +302,13 @@ const DriverDashboard = () => {
       if (attendanceError) throw attendanceError;
       setAttendance(attendanceData || []);
 
-      // Fetch current trip with real-time data
+      // Fetch current trip
       const { data: tripData, error: tripError } = await supabase
         .from('trips')
         .select(`
           *,
           route:routes(name, description, stops, estimated_duration),
-          vehicle:vehicles(plate_number, make, model),
-          gps_data(*)
+          vehicle:vehicles(plate_number, make, model)
         `)
         .eq('driver_id', user?.id)
         .eq('status', 'in_progress')
@@ -294,11 +317,11 @@ const DriverDashboard = () => {
       if (tripError && tripError.code !== 'PGRST116') throw tripError;
       setCurrentTrip(tripData);
 
-      // Calculate comprehensive driver stats
+      // Calculate driver stats
       const presentToday = attendanceData?.filter(a => a.status === 'present').length || 0;
       const totalStudents = students?.length || 0;
 
-      // Fetch historical trip data for stats
+      // Fetch historical trip data
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       
@@ -322,7 +345,7 @@ const DriverDashboard = () => {
       }, 0) || 0;
 
       const distanceCovered = historicalTrips?.reduce((sum, trip) => sum + (trip.distance_covered || 0), 0) || 0;
-      const fuelEfficiency = distanceCovered > 0 ? (distanceCovered / (totalHours * 8)).toFixed(1) : 0; // Mock calculation
+      const fuelEfficiency = distanceCovered > 0 ? (distanceCovered / (totalHours * 8)).toFixed(1) : 0;
 
       setDriverStats({
         totalStudents,
@@ -338,10 +361,7 @@ const DriverDashboard = () => {
         distanceCovered: Math.round(distanceCovered)
       });
 
-      // Generate quick actions based on current state
-      generateQuickActions(currentTrip, assignedVehicle);
-      
-      // Generate alerts based on vehicle and route conditions
+      generateQuickActions(tripData, vehicleData);
       generateAlerts(vehicleData, routesData, studentsData);
 
     } catch (error) {
@@ -361,8 +381,8 @@ const DriverDashboard = () => {
         description: 'Begin transportation route',
         icon: Play,
         color: 'green',
-        path: '/driver/trips/new',
-        available: !trip
+        action: () => !trip && assignedRoutes.length > 0 && startTrip(assignedRoutes[0].id),
+        available: !trip && assignedRoutes.length > 0
       },
       {
         id: 'mark-attendance',
@@ -370,7 +390,7 @@ const DriverDashboard = () => {
         description: 'Record student presence',
         icon: CheckCircle,
         color: 'blue',
-        path: '/driver/attendance',
+        action: () => setAttendanceModal(true),
         available: true
       },
       {
@@ -379,16 +399,16 @@ const DriverDashboard = () => {
         description: 'Pre-trip inspection',
         icon: Shield,
         color: 'orange',
-        path: '/driver/vehicle-check',
+        action: () => toast.info('Vehicle check feature coming soon'),
         available: true
       },
       {
-        id: 'report-issue',
-        title: 'Report Issue',
-        description: 'Log vehicle or route problem',
+        id: 'emergency',
+        title: 'Emergency Alert',
+        description: 'Report urgent situation',
         icon: AlertTriangle,
         color: 'red',
-        path: '/driver/issues',
+        action: () => setEmergencyModal(true),
         available: true
       },
       {
@@ -397,7 +417,7 @@ const DriverDashboard = () => {
         description: 'Get immediate assistance',
         icon: Phone,
         color: 'purple',
-        path: '/driver/support',
+        action: () => window.open('tel:+254700000000'),
         available: true
       },
       {
@@ -406,7 +426,7 @@ const DriverDashboard = () => {
         description: 'Today\'s trip timeline',
         icon: Calendar,
         color: 'indigo',
-        path: '/driver/schedule',
+        action: () => setSelectedTab('routes'),
         available: true
       }
     ];
@@ -417,7 +437,6 @@ const DriverDashboard = () => {
   const generateAlerts = (vehicle, routes, students) => {
     const alerts = [];
 
-    // Vehicle maintenance alerts
     if (vehicle?.maintenance_info?.nextService) {
       const nextService = new Date(vehicle.maintenance_info.nextService);
       const daysUntilService = Math.ceil((nextService - new Date()) / (1000 * 60 * 60 * 24));
@@ -433,35 +452,20 @@ const DriverDashboard = () => {
       }
     }
 
-    // Route-specific alerts
-    routes?.forEach(route => {
-      if (route.students?.length > route.vehicle?.capacity) {
-        alerts.push({
-          id: `overcapacity-${route.id}`,
-          type: 'error',
-          title: 'Overcapacity Warning',
-          message: `${route.name} exceeds vehicle capacity`,
-          priority: 'high'
-        });
-      }
-    });
-
-    // Student-specific alerts
-    students?.forEach(student => {
-      if (student.medical_info?.allergies || student.medical_info?.conditions) {
-        alerts.push({
-          id: `medical-${student.id}`,
-          type: 'info',
-          title: 'Medical Alert',
-          message: `${student.name} has medical considerations`,
-          priority: 'medium'
-        });
-      }
-    });
+    if (currentLocation && currentLocation.accuracy > 50) {
+      alerts.push({
+        id: 'gps-accuracy',
+        type: 'warning',
+        title: 'Low GPS Accuracy',
+        message: 'Current location accuracy is low',
+        priority: 'medium'
+      });
+    }
 
     setAlerts(alerts);
   };
 
+  // Trip Management Functions
   const startTrip = async (routeId) => {
     try {
       const route = assignedRoutes.find(r => r.id === routeId);
@@ -476,7 +480,7 @@ const DriverDashboard = () => {
           date: new Date().toISOString().split('T')[0],
           start_time: new Date().toISOString(),
           start_mileage: assignedVehicle?.maintenance_info?.mileage || 0,
-          start_location: 'School', // Would use GPS in production
+          start_location: 'School',
           status: 'in_progress',
           school_id: user?.school_id,
           estimated_duration: route.estimated_duration,
@@ -492,8 +496,9 @@ const DriverDashboard = () => {
       if (error) throw error;
       
       setCurrentTrip(data);
+      setTripStatus('heading_out');
       
-      // Create initial attendance records for the trip
+      // Create initial attendance records
       const attendanceRecords = students
         .filter(student => student.route_id === routeId)
         .map(student => ({
@@ -520,47 +525,25 @@ const DriverDashboard = () => {
     }
   };
 
-  const pauseTrip = async () => {
+  const updateTripStatus = async (newStatus) => {
     if (!currentTrip) return;
 
     try {
       const { error } = await supabase
         .from('trips')
         .update({
-          status: 'paused',
-          pause_time: new Date().toISOString()
+          status: newStatus,
+          updated_at: new Date().toISOString()
         })
         .eq('id', currentTrip.id);
 
       if (error) throw error;
       
-      setCurrentTrip(prev => ({ ...prev, status: 'paused' }));
-      toast.success('Trip paused');
+      setTripStatus(newStatus);
+      toast.success(`Trip status updated to ${newStatus}`);
     } catch (error) {
-      console.error('Error pausing trip:', error);
-      toast.error('Failed to pause trip');
-    }
-  };
-
-  const resumeTrip = async () => {
-    if (!currentTrip) return;
-
-    try {
-      const { error } = await supabase
-        .from('trips')
-        .update({
-          status: 'in_progress',
-          resume_time: new Date().toISOString()
-        })
-        .eq('id', currentTrip.id);
-
-      if (error) throw error;
-      
-      setCurrentTrip(prev => ({ ...prev, status: 'in_progress' }));
-      toast.success('Trip resumed');
-    } catch (error) {
-      console.error('Error resuming trip:', error);
-      toast.error('Failed to resume trip');
+      console.error('Error updating trip status:', error);
+      toast.error('Failed to update trip status');
     }
   };
 
@@ -576,7 +559,7 @@ const DriverDashboard = () => {
         .update({
           end_time: new Date().toISOString(),
           end_mileage: endMileage,
-          end_location: 'School', // Would use GPS in production
+          end_location: 'School',
           status: 'completed',
           actual_duration: Math.round((new Date() - new Date(currentTrip.start_time)) / (1000 * 60))
         })
@@ -584,7 +567,6 @@ const DriverDashboard = () => {
 
       if (error) throw error;
       
-      // Update vehicle mileage
       if (assignedVehicle) {
         await supabase
           .from('vehicles')
@@ -598,14 +580,16 @@ const DriverDashboard = () => {
       }
       
       setCurrentTrip(null);
+      setTripStatus('ready');
       toast.success('Trip completed successfully');
-      fetchData(); // Refresh data
+      fetchData();
     } catch (error) {
       console.error('Error ending trip:', error);
       toast.error('Failed to end trip');
     }
   };
 
+  // Attendance Management
   const markAttendance = async (studentId, status, notes = '') => {
     try {
       const today = new Date().toISOString().split('T')[0];
@@ -623,40 +607,143 @@ const DriverDashboard = () => {
           status: status,
           notes: notes,
           school_id: user?.school_id,
-          trip_id: currentTrip?.id
+          trip_id: currentTrip?.id,
+          marked_at: new Date().toISOString()
         }], {
           onConflict: 'student_id,date'
         });
 
       if (error) throw error;
       
-      // Send notification to parent if marked absent
       if (status === 'absent' && student?.parent) {
-        // In production, this would integrate with a notification service
-        console.log(`Notifying parent of ${student.name} about absence`);
+        // Send notification to parent
+        await supabase
+          .from('notifications')
+          .insert([{
+            title: 'Student Absence',
+            message: `${student.name} was marked absent from the school bus today`,
+            type: 'warning',
+            recipient_id: student.parent_id,
+            sender_id: user?.id,
+            school_id: user?.school_id
+          }]);
       }
       
-      toast.success(`${student?.name} marked as ${status}`);
-      fetchData(); // Refresh data
+      toast.success(`${student?.name} marked as ${status} at ${new Date().toLocaleTimeString()}`);
+      fetchData();
     } catch (error) {
       console.error('Error marking attendance:', error);
       toast.error('Failed to mark attendance');
     }
   };
 
-  const toggleSection = (section) => {
-    setExpandedSections(prev => ({
-      ...prev,
-      [section]: !prev[section]
-    }));
+  // Emergency Alert System
+  const sendEmergencyAlert = async (type, description) => {
+    try {
+      const emergencyTypes = {
+        accident: 'Vehicle Accident',
+        breakdown: 'Vehicle Breakdown',
+        medical: 'Medical Emergency',
+        traffic: 'Major Traffic',
+        other: 'Other Emergency'
+      };
+
+      const { error } = await supabase
+        .from('emergency_alerts')
+        .insert([{
+          driver_id: user?.id,
+          vehicle_id: assignedVehicle?.id,
+          type: type,
+          description: description,
+          location: currentLocation ? 
+            `${currentLocation.latitude}, ${currentLocation.longitude}` : 'Unknown',
+          status: 'active',
+          school_id: user?.school_id,
+          created_at: new Date().toISOString()
+        }]);
+
+      if (error) throw error;
+
+      // Notify school administration
+      await supabase
+        .from('notifications')
+        .insert([{
+          title: 'EMERGENCY ALERT',
+          message: `${emergencyTypes[type]} reported by Driver ${user?.name}`,
+          type: 'emergency',
+          priority: 'high',
+          school_id: user?.school_id,
+          metadata: {
+            driver: user?.name,
+            vehicle: assignedVehicle?.plate_number,
+            location: currentLocation,
+            description: description
+          }
+        }]);
+
+      toast.error(`EMERGENCY ALERT SENT: ${emergencyTypes[type]}`);
+      setEmergencyModal(false);
+    } catch (error) {
+      console.error('Error sending emergency alert:', error);
+      toast.error('Failed to send emergency alert');
+    }
   };
 
-  const StatCard = ({ title, value, icon: Icon, color = "blue", description, trend, glow = false, onClick }) => (
+  // Auto-destination detection (simplified)
+  const checkDestinationProximity = useCallback(() => {
+    if (!currentLocation || !currentTrip) return;
+
+    // Simplified: Check if we're near school coordinates
+    const schoolLat = -1.2921; // Nairobi coordinates
+    const schoolLng = 36.8219;
+    
+    const distance = calculateDistance(
+      currentLocation.latitude,
+      currentLocation.longitude,
+      schoolLat,
+      schoolLng
+    );
+
+    if (distance < 1 && tripStatus === 'heading_in') { // Within 1km
+      setTripStatus('arrived');
+      toast.success('Arrived at destination!');
+    }
+  }, [currentLocation, currentTrip, tripStatus]);
+
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const R = 6371; // Earth's radius in km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
+
+  useEffect(() => {
+    const interval = setInterval(checkDestinationProximity, 30000);
+    return () => clearInterval(interval);
+  }, [checkDestinationProximity]);
+
+  // UI Components
+  const StatCard = ({ title, value, icon: Icon, color = "blue", description, trend, onClick }) => (
     <Card 
       className={`p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border-2 ${
-        glow ? `border-${color}-200 bg-${color}-50` : 'border-gray-200'
-      }`}
+        `border-${color}-200 bg-gradient-to-br from-${color}-50 to-white`
+      } hover:scale-105`}
       onClick={onClick}
+      style={{
+        background: `linear-gradient(135deg, ${
+          color === 'blue' ? '#dbeafe' : 
+          color === 'green' ? '#dcfce7' : 
+          color === 'purple' ? '#f3e8ff' : '#fef3c7'
+        }, white)`,
+        borderColor: color === 'blue' ? '#bfdbfe' : 
+                    color === 'green' ? '#bbf7d0' : 
+                    color === 'purple' ? '#e9d5ff' : '#fde68a'
+      }}
     >
       <div className="flex items-center justify-between">
         <div className="flex-1">
@@ -668,7 +755,7 @@ const DriverDashboard = () => {
           {trend && (
             <div className="flex items-center mt-2">
               <div className={`flex items-center ${trend > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {trend > 0 ? <TrendingUp size={14} /> : <TrendingUp size={14} className="transform rotate-180" />}
+                <TrendingUp size={14} className={trend > 0 ? '' : 'rotate-180'} />
                 <span className="text-xs font-medium ml-1">{Math.abs(trend)}%</span>
               </div>
             </div>
@@ -683,7 +770,7 @@ const DriverDashboard = () => {
 
   const QuickActionCard = ({ title, description, icon: Icon, color = "blue", onClick, urgent = false }) => (
     <Card 
-      className={`p-4 cursor-pointer hover:shadow-md transition-all duration-300 border-2 ${
+      className={`p-4 cursor-pointer hover:shadow-md transition-all duration-300 border-2 hover:scale-105 ${
         urgent ? 'border-red-200 bg-red-50' : 'border-gray-200'
       }`}
       onClick={onClick}
@@ -724,6 +811,14 @@ const DriverDashboard = () => {
           }`} />
           <span className="text-sm text-gray-600">{realTimeData.batteryLevel}%</span>
         </div>
+        {currentLocation && (
+          <div className="flex items-center space-x-2">
+            <MapPin className="h-4 w-4 text-blue-500" />
+            <span className="text-sm text-gray-600">
+              {currentLocation.latitude.toFixed(4)}, {currentLocation.longitude.toFixed(4)}
+            </span>
+          </div>
+        )}
       </div>
       <div className="text-right">
         <p className="text-xs text-gray-500">Last update</p>
@@ -734,11 +829,48 @@ const DriverDashboard = () => {
     </div>
   );
 
+  const TripStatusControls = () => (
+    <div className="flex flex-wrap gap-2 mb-4">
+      <Button
+        onClick={() => updateTripStatus('heading_out')}
+        variant={tripStatus === 'heading_out' ? 'default' : 'outline'}
+        className={tripStatus === 'heading_out' ? 'bg-blue-600' : ''}
+      >
+        <Navigation className="h-4 w-4 mr-2" />
+        Heading Out
+      </Button>
+      <Button
+        onClick={() => updateTripStatus('heading_in')}
+        variant={tripStatus === 'heading_in' ? 'default' : 'outline'}
+        className={tripStatus === 'heading_in' ? 'bg-green-600' : ''}
+      >
+        <Route className="h-4 w-4 mr-2" />
+        Heading In
+      </Button>
+      <Button
+        onClick={() => setTripStatus('arrived')}
+        variant={tripStatus === 'arrived' ? 'default' : 'outline'}
+        className={tripStatus === 'arrived' ? 'bg-purple-600' : ''}
+      >
+        <CheckCircle className="h-4 w-4 mr-2" />
+        Arrived
+      </Button>
+      <Button
+        onClick={() => setEmergencyModal(true)}
+        variant="outline"
+        className="bg-red-100 text-red-700 border-red-300 hover:bg-red-200"
+      >
+        <AlertTriangle className="h-4 w-4 mr-2" />
+        Emergency
+      </Button>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-green-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600 text-lg font-medium">Loading your driver dashboard...</p>
           <p className="text-gray-500 text-sm mt-2">Preparing your routes and vehicle information</p>
         </div>
@@ -747,27 +879,33 @@ const DriverDashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-    <DashboardHeader title="Driver Dashboard" subtitle="Manage routes, trips, and student attendance" />
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-green-50">
+      <DashboardHeader 
+        title="Driver Dashboard" 
+        subtitle="Manage routes, trips, and student transportation"
+      />
+      
       {/* Enhanced Header */}
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-50">
+      <div className="bg-white/80 backdrop-blur-sm border-b border-gray-200/60 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="py-6">
+          <div className="py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-4">
                 <div>
-                  <h1 className="text-3xl font-bold text-gray-900">Driver Dashboard</h1>
-                  <p className="text-gray-600 mt-1">Welcome back, {user?.name}!
-                    {assignedVehicle && (
-                      <span className="ml-2 text-blue-600">
-                        • Driving {assignedVehicle.make} {assignedVehicle.model}
-                      </span>
+                  <h1 className="text-2xl font-bold text-gray-900 bg-gradient-to-r from-blue-600 to-green-600 bg-clip-text text-transparent">
+                    Welcome back, {user?.name}!
+                  </h1>
+                  <p className="text-gray-600">
+                    {assignedVehicle ? (
+                      <span>Driving {assignedVehicle.make} {assignedVehicle.model} • {assignedVehicle.plate_number}</span>
+                    ) : (
+                      <span>No vehicle assigned</span>
                     )}
                   </p>
                 </div>
-                <div className="flex items-center space-x-2 bg-green-50 px-3 py-1 rounded-full">
+                <div className="flex items-center space-x-2 bg-green-50 px-3 py-1 rounded-full border border-green-200">
                   <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium text-green-700">Live Updates</span>
+                  <span className="text-sm font-medium text-green-700">Live GPS Active</span>
                 </div>
               </div>
               <div className="flex items-center space-x-4">
@@ -780,7 +918,7 @@ const DriverDashboard = () => {
                 {currentTrip && (
                   <Badge variant="default" className="bg-green-100 text-green-800 border border-green-200">
                     <Play className="h-3 w-3 mr-1" />
-                    Trip in Progress • {currentTrip.route?.name}
+                    {tripStatus} • {currentTrip.route?.name}
                   </Badge>
                 )}
                 <Button
@@ -788,6 +926,7 @@ const DriverDashboard = () => {
                   variant="outline"
                   size="sm"
                   disabled={refreshing}
+                  className="transition-all duration-200 hover:scale-105"
                 >
                   <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
                   Refresh
@@ -802,6 +941,9 @@ const DriverDashboard = () => {
         {/* Real-time Status Bar */}
         <RealTimeStatus />
 
+        {/* Trip Status Controls */}
+        {currentTrip && <TripStatusControls />}
+
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 mt-6">
           <StatCard 
@@ -810,7 +952,6 @@ const DriverDashboard = () => {
             icon={Users} 
             color="blue"
             description="On your routes"
-            glow
           />
           <StatCard 
             title="Present Today" 
@@ -826,7 +967,6 @@ const DriverDashboard = () => {
             icon={Shield} 
             color="purple"
             description="Excellent driving"
-            glow
           />
           <StatCard 
             title="Driver Rating" 
@@ -839,7 +979,7 @@ const DriverDashboard = () => {
 
         {/* Current Trip Status */}
         {currentTrip && (
-          <Card className="mb-8 border-green-200 bg-gradient-to-r from-green-50 to-emerald-50">
+          <Card className="mb-8 border-green-200 bg-gradient-to-r from-green-50 to-emerald-50 hover:shadow-xl transition-all duration-300">
             <CardHeader>
               <CardTitle className="flex items-center text-green-800">
                 <Play className="h-5 w-5 mr-2" />
@@ -868,27 +1008,9 @@ const DriverDashboard = () => {
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
-                  {currentTrip.status === 'paused' ? (
-                    <Button
-                      onClick={resumeTrip}
-                      className="bg-green-600 hover:bg-green-700"
-                    >
-                      <Play className="h-4 w-4 mr-2" />
-                      Resume Trip
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={pauseTrip}
-                      variant="outline"
-                      className="border-yellow-500 text-yellow-600 hover:bg-yellow-50"
-                    >
-                      <Pause className="h-4 w-4 mr-2" />
-                      Pause Trip
-                    </Button>
-                  )}
                   <Button
                     onClick={endTrip}
-                    className="bg-red-600 hover:bg-red-700"
+                    className="bg-red-600 hover:bg-red-700 transition-all duration-200 hover:scale-105"
                   >
                     <Square className="h-4 w-4 mr-2" />
                     End Trip
@@ -900,26 +1022,26 @@ const DriverDashboard = () => {
         )}
 
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="overview" className="flex items-center">
-              <Gauge className="h-4 w-4 mr-2" />
+          <TabsList className="grid w-full grid-cols-5 bg-gray-100/50 p-1 rounded-lg">
+            <TabsTrigger value="overview" className="flex items-center data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <Zap className="h-4 w-4 mr-2" />
               Overview
             </TabsTrigger>
-            <TabsTrigger value="routes" className="flex items-center">
+            <TabsTrigger value="routes" className="flex items-center data-[state=active]:bg-white data-[state=active]:shadow-sm">
               <Route className="h-4 w-4 mr-2" />
               My Routes
             </TabsTrigger>
-            <TabsTrigger value="students" className="flex items-center">
+            <TabsTrigger value="students" className="flex items-center data-[state=active]:bg-white data-[state=active]:shadow-sm">
               <Users className="h-4 w-4 mr-2" />
               Students
             </TabsTrigger>
-            <TabsTrigger value="tracking" className="flex items-center">
+            <TabsTrigger value="tracking" className="flex items-center data-[state=active]:bg-white data-[state=active]:shadow-sm">
               <Navigation className="h-4 w-4 mr-2" />
               Live Tracking
             </TabsTrigger>
-            <TabsTrigger value="vehicle" className="flex items-center">
-              <Bus className="h-4 w-4 mr-2" />
-              Vehicle
+            <TabsTrigger value="attendance" className="flex items-center data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <CheckCircle className="h-4 w-4 mr-2" />
+              Attendance
             </TabsTrigger>
           </TabsList>
 
@@ -928,7 +1050,7 @@ const DriverDashboard = () => {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Quick Actions */}
               <div className="lg:col-span-1">
-                <Card className="p-6">
+                <Card className="p-6 border-0 shadow-lg hover:shadow-xl transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold text-gray-900">Quick Actions</h2>
                     <Zap className="h-5 w-5 text-yellow-500" />
@@ -941,14 +1063,15 @@ const DriverDashboard = () => {
                         description={action.description}
                         icon={action.icon}
                         color={action.color}
-                        onClick={() => window.location.href = action.path}
+                        onClick={action.action}
+                        urgent={action.color === 'red'}
                       />
                     ))}
                   </div>
                 </Card>
 
                 {/* Driver Performance */}
-                <Card className="p-6 mt-6">
+                <Card className="p-6 mt-6 border-0 shadow-lg hover:shadow-xl transition-all duration-300">
                   <h2 className="text-lg font-semibold text-gray-900 mb-4">Performance Metrics</h2>
                   <div className="space-y-4">
                     <div>
@@ -956,7 +1079,7 @@ const DriverDashboard = () => {
                         <span>On-Time Performance</span>
                         <span>{driverStats.onTimeRate}%</span>
                       </div>
-                      <Progress value={driverStats.onTimeRate} className="h-2" />
+                      <Progress value={driverStats.onTimeRate} className="h-2 bg-blue-100" />
                     </div>
                     <div>
                       <div className="flex justify-between text-sm text-gray-600 mb-1">
@@ -970,7 +1093,7 @@ const DriverDashboard = () => {
                         <span>Fuel Efficiency</span>
                         <span>{driverStats.fuelEfficiency} km/L</span>
                       </div>
-                      <Progress value={80} className="h-2 bg-blue-100" />
+                      <Progress value={80} className="h-2 bg-purple-100" />
                     </div>
                   </div>
                 </Card>
@@ -980,7 +1103,7 @@ const DriverDashboard = () => {
               <div className="lg:col-span-2 space-y-6">
                 {/* Alerts Panel */}
                 {alerts.length > 0 && (
-                  <Card className="p-6 border-red-200 bg-red-50">
+                  <Card className="p-6 border-red-200 bg-red-50 border-0 shadow-lg hover:shadow-xl transition-all duration-300">
                     <CardHeader>
                       <CardTitle className="flex items-center text-red-800">
                         <AlertTriangle className="h-5 w-5 mr-2" />
@@ -990,7 +1113,7 @@ const DriverDashboard = () => {
                     <CardContent>
                       <div className="space-y-3">
                         {alerts.map((alert) => (
-                          <div key={alert.id} className="flex items-start space-x-3 p-3 bg-white rounded-lg border border-red-200">
+                          <div key={alert.id} className="flex items-start space-x-3 p-3 bg-white rounded-lg border border-red-200 hover:bg-red-50 transition-colors duration-200">
                             <AlertTriangle className={`h-5 w-5 mt-0.5 flex-shrink-0 ${
                               alert.priority === 'high' ? 'text-red-600' : 'text-yellow-600'
                             }`} />
@@ -1006,7 +1129,7 @@ const DriverDashboard = () => {
                 )}
 
                 {/* Today's Schedule */}
-                <Card className="p-6">
+                <Card className="p-6 border-0 shadow-lg hover:shadow-xl transition-all duration-300">
                   <CardHeader>
                     <CardTitle className="flex items-center">
                       <Calendar className="h-5 w-5 mr-2" />
@@ -1016,7 +1139,7 @@ const DriverDashboard = () => {
                   <CardContent>
                     <div className="space-y-4">
                       {assignedRoutes.map((route) => (
-                        <div key={route.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
+                        <div key={route.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors duration-200">
                           <div className="flex items-center space-x-4">
                             <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
                               <Route className="h-5 w-5 text-blue-600" />
@@ -1033,13 +1156,13 @@ const DriverDashboard = () => {
                               <Button
                                 onClick={() => startTrip(route.id)}
                                 size="sm"
-                                className="bg-green-600 hover:bg-green-700"
+                                className="bg-green-600 hover:bg-green-700 transition-all duration-200 hover:scale-105"
                               >
                                 <Play className="h-4 w-4 mr-2" />
                                 Start Trip
                               </Button>
                             )}
-                            <Button variant="outline" size="sm">
+                            <Button variant="outline" size="sm" className="transition-all duration-200 hover:scale-105">
                               <Eye className="h-4 w-4 mr-2" />
                               Details
                             </Button>
@@ -1049,264 +1172,83 @@ const DriverDashboard = () => {
                     </div>
                   </CardContent>
                 </Card>
-
-                {/* Performance Trends */}
-                <Card className="p-6">
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <TrendingUp className="h-5 w-5 mr-2" />
-                      Weekly Performance
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div className="text-center">
-                        <LineChartSimple 
-                          data={[{value: 45}, {value: 52}, {value: 48}, {value: 55}, {value: 58}]}
-                          color="#10b981"
-                          height={60}
-                        />
-                        <p className="text-sm font-medium text-gray-900 mt-2">Trips</p>
-                        <p className="text-xs text-gray-600">This week</p>
-                      </div>
-                      <div className="text-center">
-                        <LineChartSimple 
-                          data={[{value: 88}, {value: 92}, {value: 95}, {value: 90}, {value: 98}]}
-                          color="#3b82f6"
-                          height={60}
-                        />
-                        <p className="text-sm font-medium text-gray-900 mt-2">On Time</p>
-                        <p className="text-xs text-gray-600">Performance</p>
-                      </div>
-                      <div className="text-center">
-                        <LineChartSimple 
-                          data={[{value: 12}, {value: 15}, {value: 18}, {value: 22}, {value: 25}]}
-                          color="#f59e0b"
-                          height={60}
-                        />
-                        <p className="text-sm font-medium text-gray-900 mt-2">Hours</p>
-                        <p className="text-xs text-gray-600">Driven</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
               </div>
             </div>
           </TabsContent>
 
-          {/* Routes Tab - Enhanced with more details */}
-          <TabsContent value="routes" className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {assignedRoutes.map((route) => (
-                <Card key={route.id} className="hover:shadow-lg transition-all duration-300">
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between">
-                      <span className="flex items-center">
-                        <MapPin className="h-5 w-5 mr-2" />
-                        {route.name}
-                      </span>
-                      <div className="flex items-center space-x-2">
-                        {!currentTrip && (
-                          <Button
-                            onClick={() => startTrip(route.id)}
-                            size="sm"
-                            className="bg-green-600 hover:bg-green-700"
-                          >
-                            <Play className="h-4 w-4 mr-2" />
-                            Start Trip
-                          </Button>
-                        )}
-                        <Badge variant="outline">
-                          {route.stops?.length || 0} stops
-                        </Badge>
-                      </div>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-600">Distance</span>
-                          <span className="font-medium">{route.distance} km</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-600">Duration</span>
-                          <span className="font-medium">{route.estimated_duration} min</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-600">Students</span>
-                          <span className="font-medium">{route.students?.length || 0}</span>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-600">Vehicle</span>
-                          <span className="font-medium text-xs">
-                            {route.vehicle?.make} {route.vehicle?.model}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-600">Capacity</span>
-                          <span className="font-medium">{route.vehicle?.capacity} seats</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-600">Status</span>
-                          <Badge variant="outline" className="bg-green-50 text-green-700">
-                            Active
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    {/* Route Stops */}
-                    {route.stops && route.stops.length > 0 && (
-                      <div className="pt-4 border-t">
-                        <div className="flex items-center justify-between mb-3">
-                          <p className="text-sm font-medium text-gray-900">Route Stops</p>
-                          <Badge variant="secondary">{route.stops.length} stops</Badge>
-                        </div>
-                        <div className="space-y-2 max-h-32 overflow-y-auto">
-                          {route.stops.slice(0, 5).map((stop, index) => (
-                            <div key={stop.id} className="flex items-center space-x-3 text-sm">
-                              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                                <span className="text-xs font-medium text-blue-600">{index + 1}</span>
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-medium text-gray-900 truncate">{stop.name}</p>
-                                <p className="text-gray-600 text-xs truncate">{stop.address}</p>
-                              </div>
-                              <span className="text-xs text-gray-500 flex-shrink-0">
-                                {stop.estimated_time}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    
-                    <div className="pt-4 border-t">
-                      <p className="text-sm text-gray-600 mb-2">Description</p>
-                      <p className="text-sm text-gray-900">{route.description || 'Standard school transportation route'}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
-
-          {/* Students Tab - Enhanced with emergency info */}
+          {/* Students Tab */}
           <TabsContent value="students" className="space-y-6">
-            <Card>
+            <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300">
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   <span>Assigned Students ({students.length})</span>
                   <div className="flex items-center space-x-2">
-                    <Button variant="outline" size="sm">
-                      <Download className="h-4 w-4 mr-2" />
-                      Export List
-                    </Button>
-                    <Button variant="outline" size="sm">
-                      <QrCode className="h-4 w-4 mr-2" />
-                      QR Codes
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setAttendanceModal(true)}
+                      className="transition-all duration-200 hover:scale-105"
+                    >
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Mark Attendance
                     </Button>
                   </div>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Grade/Class</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact Info</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pickup Point</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
-                      {students.map((student) => (
-                        <tr key={student.id} className="hover:bg-gray-50 group">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <div className="flex-shrink-0 h-10 w-10">
-                                {student.photo_url ? (
-                                  <img className="h-10 w-10 rounded-full" src={student.photo_url} alt={student.name} />
-                                ) : (
-                                  <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
-                                    <span className="text-sm font-medium text-blue-600">
-                                      {student.name.split(' ').map(n => n[0]).join('')}
-                                    </span>
-                                  </div>
-                                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {students.map((student) => {
+                    const studentAttendance = attendance.find(a => a.student_id === student.id);
+                    return (
+                      <Card key={student.id} className="p-4 hover:shadow-md transition-all duration-200 hover:-translate-y-1">
+                        <div className="flex items-center space-x-3">
+                          <div className="flex-shrink-0">
+                            {student.photo_url ? (
+                              <img className="h-12 w-12 rounded-full" src={student.photo_url} alt={student.name} />
+                            ) : (
+                              <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                                <Users className="h-6 w-6 text-blue-600" />
                               </div>
-                              <div className="ml-4">
-                                <div className="text-sm font-medium text-gray-900">{student.name}</div>
-                                <div className="text-sm text-gray-500">ID: {student.student_id}</div>
-                                {student.medical_info?.allergies && (
-                                  <Badge variant="outline" className="bg-red-50 text-red-700 text-xs mt-1">
-                                    Allergies
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900">{student.grade}</div>
-                            <div className="text-sm text-gray-500">Class {student.class}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900">{student.parent?.name || 'N/A'}</div>
-                            <div className="text-sm text-gray-500">{student.parent?.phone || ''}</div>
-                            <div className="text-sm text-blue-600">{student.parent?.email || ''}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900">
-                              {student.transport_info?.pickupPoint || 'Main Gate'}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              {student.transport_info?.pickupTime || 'Default Time'}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => markAttendance(student.id, 'present')}
-                                className="text-green-600 hover:text-green-900 hover:bg-green-50"
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-900 truncate">{student.name}</p>
+                            <p className="text-sm text-gray-500 truncate">{student.grade} - Class {student.class}</p>
+                            <p className="text-xs text-gray-400">ID: {student.student_id}</p>
+                            {studentAttendance && (
+                              <Badge 
+                                variant={
+                                  studentAttendance.status === 'present' ? 'default' :
+                                  studentAttendance.status === 'absent' ? 'destructive' : 'secondary'
+                                }
+                                className="mt-1"
                               >
-                                <CheckCircle className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => markAttendance(student.id, 'absent')}
-                                className="text-red-600 hover:text-red-900 hover:bg-red-50"
-                              >
-                                <XCircle className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => markAttendance(student.id, 'late')}
-                                className="text-yellow-600 hover:text-yellow-900 hover:bg-yellow-50"
-                              >
-                                <Clock className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-blue-600 hover:text-blue-900 hover:bg-blue-50"
-                              >
-                                <Phone className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                                {studentAttendance.status} at {new Date(studentAttendance.marked_at).toLocaleTimeString()}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex space-x-1 mt-3">
+                          <Button
+                            size="sm"
+                            onClick={() => markAttendance(student.id, 'present')}
+                            className="flex-1 bg-green-600 hover:bg-green-700 transition-all duration-200 hover:scale-105"
+                          >
+                            <CheckCircle className="h-3 w-3 mr-1" />
+                            Present
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => markAttendance(student.id, 'absent')}
+                            className="flex-1 bg-red-600 hover:bg-red-700 transition-all duration-200 hover:scale-105"
+                          >
+                            <XCircle className="h-3 w-3 mr-1" />
+                            Absent
+                          </Button>
+                        </div>
+                      </Card>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -1314,17 +1256,58 @@ const DriverDashboard = () => {
 
           {/* Live Tracking Tab */}
           <TabsContent value="tracking" className="space-y-6">
-            {assignedVehicle && assignedRoutes.length > 0 ? (
+            {assignedVehicle ? (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2">
-                  <LiveTracking 
-                    vehicleId={assignedVehicle.id} 
-                    routeId={assignedRoutes[0].id}
-                    driverId={user?.id}
-                  />
+                  <Card className="border-0 shadow-lg">
+                    <CardHeader>
+                      <CardTitle className="flex items-center">
+                        <Navigation className="h-5 w-5 mr-2" />
+                        Live Tracking Map
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="bg-gradient-to-br from-blue-100 to-green-100 rounded-lg h-96 flex items-center justify-center relative overflow-hidden">
+                        <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-green-500/10"></div>
+                        <div className="text-center relative z-10">
+                          <Map className="h-16 w-16 text-blue-600 mx-auto mb-4" />
+                          <p className="text-gray-700 font-medium">Real-time GPS Tracking Active</p>
+                          <p className="text-gray-600 text-sm mt-2">
+                            {currentLocation ? (
+                              <>
+                                Location: {currentLocation.latitude.toFixed(4)}, {currentLocation.longitude.toFixed(4)}
+                                <br />
+                                Accuracy: ±{currentLocation.accuracy.toFixed(0)} meters
+                              </>
+                            ) : (
+                              'Acquiring GPS location...'
+                            )}
+                          </p>
+                          <div className="mt-4 flex space-x-2 justify-center">
+                            <Button 
+                              className="bg-blue-600 hover:bg-blue-700 transition-all duration-200 hover:scale-105"
+                              onClick={startGPSTracking}
+                            >
+                              <Satellite className="h-4 w-4 mr-2" />
+                              Refresh GPS
+                            </Button>
+                            <Button 
+                              variant="outline"
+                              onClick={() => setEmergencyModal(true)}
+                              className="transition-all duration-200 hover:scale-105"
+                            >
+                              <AlertTriangle className="h-4 w-4 mr-2" />
+                              Emergency
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </div>
+                
                 <div className="space-y-6">
-                  <Card>
+                  <Card className="border-0 shadow-lg">
                     <CardHeader>
                       <CardTitle className="flex items-center">
                         <Satellite className="h-5 w-5 mr-2" />
@@ -1335,7 +1318,7 @@ const DriverDashboard = () => {
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">GPS Status</span>
                         <Badge variant="default" className="bg-green-100 text-green-800">
-                          Connected
+                          {realTimeData.gpsStatus}
                         </Badge>
                       </div>
                       <div className="flex items-center justify-between">
@@ -1348,7 +1331,7 @@ const DriverDashboard = () => {
                           {[...Array(5)].map((_, i) => (
                             <div
                               key={i}
-                              className={`w-2 h-3 rounded-sm ${
+                              className={`w-2 h-3 rounded-sm transition-all duration-300 ${
                                 i < realTimeData.networkStrength 
                                   ? 'bg-green-500' 
                                   : 'bg-gray-300'
@@ -1357,10 +1340,20 @@ const DriverDashboard = () => {
                           ))}
                         </div>
                       </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Battery Level</span>
+                        <div className="flex items-center space-x-2">
+                          <Battery className={`h-4 w-4 ${
+                            realTimeData.batteryLevel > 50 ? 'text-green-500' : 
+                            realTimeData.batteryLevel > 20 ? 'text-yellow-500' : 'text-red-500'
+                          }`} />
+                          <span className="text-sm font-medium">{realTimeData.batteryLevel}%</span>
+                        </div>
+                      </div>
                     </CardContent>
                   </Card>
                   
-                  <Card>
+                  <Card className="border-0 shadow-lg">
                     <CardHeader>
                       <CardTitle className="flex items-center">
                         <Compass className="h-5 w-5 mr-2" />
@@ -1369,17 +1362,29 @@ const DriverDashboard = () => {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-3">
-                        <Button className="w-full justify-start" variant="outline">
+                        <Button 
+                          className="w-full justify-start transition-all duration-200 hover:scale-105" 
+                          variant="outline"
+                          onClick={() => window.open(`https://maps.google.com/?q=${currentLocation?.latitude},${currentLocation?.longitude}`, '_blank')}
+                        >
                           <Navigation className="h-4 w-4 mr-2" />
-                          Start Navigation
+                          Open in Maps
                         </Button>
-                        <Button className="w-full justify-start" variant="outline">
-                          <MapPin className="h-4 w-4 mr-2" />
-                          View Stops
+                        <Button 
+                          className="w-full justify-start transition-all duration-200 hover:scale-105" 
+                          variant="outline"
+                          onClick={() => setSelectedTab('routes')}
+                        >
+                          <Route className="h-4 w-4 mr-2" />
+                          View Route Details
                         </Button>
-                        <Button className="w-full justify-start" variant="outline">
+                        <Button 
+                          className="w-full justify-start transition-all duration-200 hover:scale-105" 
+                          variant="outline"
+                          onClick={() => updateVehicleLocation(currentLocation?.latitude, currentLocation?.longitude)}
+                        >
                           <Radio className="h-4 w-4 mr-2" />
-                          Report Location
+                          Update Location
                         </Button>
                       </div>
                     </CardContent>
@@ -1387,12 +1392,15 @@ const DriverDashboard = () => {
                 </div>
               </div>
             ) : (
-              <Card>
+              <Card className="border-0 shadow-lg">
                 <CardContent className="p-12 text-center">
                   <Navigation className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Vehicle or Route Assigned</h3>
-                  <p className="text-gray-500 mb-6">Contact the school administration to get a vehicle and route assigned for live tracking.</p>
-                  <Button onClick={() => window.location.href = '/driver/support'}>
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Vehicle Assigned</h3>
+                  <p className="text-gray-500 mb-6">Contact the school administration to get a vehicle assigned for live tracking.</p>
+                  <Button 
+                    onClick={() => window.location.href = '/driver/support'}
+                    className="transition-all duration-200 hover:scale-105"
+                  >
                     <MessageCircle className="h-4 w-4 mr-2" />
                     Contact Support
                   </Button>
@@ -1401,177 +1409,146 @@ const DriverDashboard = () => {
             )}
           </TabsContent>
 
-          {/* Vehicle Tab - Enhanced with maintenance history */}
-          <TabsContent value="vehicle" className="space-y-6">
-            {assignedVehicle ? (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center">
-                        <Bus className="h-5 w-5 mr-2" />
-                        {assignedVehicle.plate_number} - {assignedVehicle.make} {assignedVehicle.model}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-4">
-                          <h3 className="text-lg font-medium text-gray-900">Vehicle Details</h3>
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Make & Model</span>
-                              <span className="text-sm font-medium">{assignedVehicle.make} {assignedVehicle.model}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Year</span>
-                              <span className="text-sm font-medium">{assignedVehicle.year}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Capacity</span>
-                              <span className="text-sm font-medium">{assignedVehicle.capacity} seats</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Color</span>
-                              <span className="text-sm font-medium">{assignedVehicle.color}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Status</span>
-                              <Badge variant={assignedVehicle.status === 'active' ? 'default' : 'secondary'}>
-                                {assignedVehicle.status.replace('_', ' ')}
-                              </Badge>
-                            </div>
-                          </div>
-                        </div>
-                        
-                        <div className="space-y-4">
-                          <h3 className="text-lg font-medium text-gray-900">Maintenance Info</h3>
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Last Service</span>
-                              <span className="text-sm font-medium">
-                                {assignedVehicle.maintenance_info?.lastService || 'N/A'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Next Service</span>
-                              <span className="text-sm font-medium">
-                                {assignedVehicle.maintenance_info?.nextService || 'N/A'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Current Mileage</span>
-                              <span className="text-sm font-medium">
-                                {assignedVehicle.maintenance_info?.mileage || 0} km
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Fuel Type</span>
-                              <span className="text-sm font-medium">
-                                {assignedVehicle.maintenance_info?.fuelType || 'Petrol'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-600">Insurance</span>
-                              <Badge variant="outline" className={
-                                assignedVehicle.maintenance_info?.insuranceValid ? 
-                                'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                              }>
-                                {assignedVehicle.maintenance_info?.insuranceValid ? 'Valid' : 'Expired'}
-                              </Badge>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="pt-6 border-t">
-                        <h3 className="text-lg font-medium text-gray-900 mb-4">Vehicle Features</h3>
-                        <div className="flex flex-wrap gap-2">
-                          {assignedVehicle.features?.map((feature, index) => (
-                            <Badge key={index} variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                              {feature}
-                            </Badge>
-                          )) || (
-                            <p className="text-sm text-gray-500">No special features listed</p>
-                          )}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                <div className="space-y-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center">
-                        <Wrench className="h-5 w-5 mr-2" />
-                        Maintenance Alerts
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      {alerts.filter(alert => alert.type === 'warning').length > 0 ? (
-                        <div className="space-y-3">
-                          {alerts.filter(alert => alert.type === 'warning').map(alert => (
-                            <div key={alert.id} className="flex items-start space-x-3 p-3 bg-yellow-50 rounded-lg border border-yellow-200">
-                              <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-                              <div>
-                                <p className="font-medium text-yellow-800">{alert.title}</p>
-                                <p className="text-sm text-yellow-700">{alert.message}</p>
+          {/* Attendance Tab */}
+          <TabsContent value="attendance" className="space-y-6">
+            <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  <span>Today's Attendance</span>
+                  <Badge variant="secondary">
+                    {attendance.filter(a => a.status === 'present').length} / {students.length} Present
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {students.map((student) => {
+                    const studentAttendance = attendance.find(a => a.student_id === student.id);
+                    return (
+                      <div key={student.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors duration-200">
+                        <div className="flex items-center space-x-3">
+                          <div className="flex-shrink-0">
+                            {student.photo_url ? (
+                              <img className="h-10 w-10 rounded-full" src={student.photo_url} alt={student.name} />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                                <Users className="h-5 w-5 text-blue-600" />
                               </div>
-                            </div>
-                          ))}
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-900">{student.name}</p>
+                            <p className="text-sm text-gray-500">{student.grade} - Class {student.class}</p>
+                          </div>
                         </div>
-                      ) : (
-                        <div className="text-center py-4">
-                          <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
-                          <p className="text-green-700 font-medium">All good!</p>
-                          <p className="text-green-600 text-sm">No maintenance alerts</p>
+                        <div className="flex items-center space-x-2">
+                          {studentAttendance ? (
+                            <Badge 
+                              variant={
+                                studentAttendance.status === 'present' ? 'default' :
+                                studentAttendance.status === 'absent' ? 'destructive' : 'secondary'
+                              }
+                            >
+                              {studentAttendance.status} at {new Date(studentAttendance.marked_at).toLocaleTimeString()}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline">Not Marked</Badge>
+                          )}
+                          <div className="flex space-x-1">
+                            <Button
+                              size="sm"
+                              onClick={() => markAttendance(student.id, 'present')}
+                              className="bg-green-600 hover:bg-green-700 transition-all duration-200 hover:scale-105"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => markAttendance(student.id, 'absent')}
+                              className="bg-red-600 hover:bg-red-700 transition-all duration-200 hover:scale-105"
+                            >
+                              <XCircle className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center">
-                        <Fuel className="h-5 w-5 mr-2" />
-                        Fuel & Efficiency
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="text-center">
-                        <div className="text-2xl font-bold text-gray-900">{driverStats.fuelEfficiency}</div>
-                        <p className="text-sm text-gray-600">km per liter</p>
                       </div>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm text-gray-600">
-                          <span>This Week</span>
-                          <span>{driverStats.distanceCovered} km</span>
-                        </div>
-                        <Progress value={60} className="h-2" />
-                      </div>
-                      <Button className="w-full" variant="outline">
-                        <FileText className="h-4 w-4 mr-2" />
-                        Log Fuel Usage
-                      </Button>
-                    </CardContent>
-                  </Card>
+                    );
+                  })}
                 </div>
-              </div>
-            ) : (
-              <Card>
-                <CardContent className="p-12 text-center">
-                  <Bus className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Vehicle Assigned</h3>
-                  <p className="text-gray-500 mb-6">Contact the school administration to get a vehicle assigned.</p>
-                  <Button onClick={() => window.location.href = '/driver/support'}>
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    Request Vehicle
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Emergency Alert Modal */}
+        {emergencyModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-red-600">Emergency Alert</h2>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEmergencyModal(false)}
+                  className="h-8 w-8 p-0 hover:bg-gray-100"
+                >
+                  <XCircle className="h-5 w-5" />
+                </Button>
+              </div>
+              
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Emergency Type</label>
+                  <select
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                    defaultValue=""
+                  >
+                    <option value="">Select emergency type</option>
+                    <option value="accident">Vehicle Accident</option>
+                    <option value="breakdown">Vehicle Breakdown</option>
+                    <option value="medical">Medical Emergency</option>
+                    <option value="traffic">Major Traffic</option>
+                    <option value="other">Other Emergency</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                  <textarea
+                    placeholder="Please describe the emergency situation..."
+                    rows="3"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                  />
+                </div>
+
+                {currentLocation && (
+                  <div className="p-3 bg-red-50 rounded-lg">
+                    <p className="text-sm text-red-700">
+                      <strong>Current Location:</strong> {currentLocation.latitude.toFixed(4)}, {currentLocation.longitude.toFixed(4)}
+                    </p>
+                  </div>
+                )}
+                
+                <div className="flex justify-end space-x-3 pt-4">
+                  <Button
+                    variant="outline"
+                    onClick={() => setEmergencyModal(false)}
+                    className="border-gray-300 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => sendEmergencyAlert('accident', 'Vehicle accident reported')}
+                    className="bg-red-600 hover:bg-red-700 text-white"
+                  >
+                    <AlertTriangle className="h-4 w-4 mr-2" />
+                    Send Emergency Alert
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* System Status Footer */}
         <div className="mt-12 pt-6 border-t border-gray-200">
@@ -1591,8 +1568,6 @@ const DriverDashboard = () => {
           </div>
         </div>
       </div>
-      {/* Floating Chat - WhatsApp-like messaging */}
-      <FloatingChat />
     </div>
   );
 };

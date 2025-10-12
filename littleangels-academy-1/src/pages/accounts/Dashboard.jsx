@@ -54,7 +54,33 @@ import {
   UserCog,
   Building,
   Coins,
-  WalletCards
+  WalletCards,
+  Truck,
+  GraduationCap,
+  BookOpen,
+  Scissors,
+  Heart,
+  Music,
+  Palette,
+  Utensils,
+  Wifi,
+  Book,
+  Microscope,
+  Laptop,
+  Building2,
+  HeartHandshake,
+  Sprout,
+  Trophy,
+  Camera,
+  Video,
+  Headphones,
+  Gamepad2,
+  Dumbbell,
+  Car,
+  Bus,
+  Train,
+  Plane,
+  Ship
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -75,8 +101,9 @@ const AccountsDashboard = () => {
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterType, setFilterType] = useState('all');
   const [showStats, setShowStats] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
 
-  // State for comprehensive financial data
+  // Enhanced financial data state
   const [financialStats, setFinancialStats] = useState({
     // Real vs Expected
     totalRevenue: { real: 0, expected: 0, visible: true },
@@ -97,7 +124,14 @@ const AccountsDashboard = () => {
     profitMargin: 0,
     feeDefaults: 0,
     totalExpenses: 0,
-    netProfit: 0
+    netProfit: 0,
+    
+    // New metrics
+    pendingApprovals: 0,
+    salaryRequests: 0,
+    expenseRequests: 0,
+    verifiedPayments: 0,
+    unverifiedPayments: 0
   });
 
   const [payments, setPayments] = useState([]);
@@ -110,15 +144,24 @@ const AccountsDashboard = () => {
   const [students, setStudents] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [paymentRequests, setPaymentRequests] = useState([]);
+  const [additionalFees, setAdditionalFees] = useState([]);
+  const [settings, setSettings] = useState({});
 
   // Form states
   const [showFeeModal, setShowFeeModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
+  const [showSalaryModal, setShowSalaryModal] = useState(false);
+  const [showAdditionalFeeModal, setShowAdditionalFeeModal] = useState(false);
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [selectedFee, setSelectedFee] = useState(null);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [selectedPayment, setSelectedPayment] = useState(null);
 
+  // Enhanced fee form with additional fee items
   const [feeForm, setFeeForm] = useState({
     grade: '',
     term: '',
@@ -127,6 +170,8 @@ const AccountsDashboard = () => {
     activity_fee: 0,
     exam_fee: 0,
     other_fees: 0,
+    // Additional customizable fee items
+    additional_fees: [],
     effective_date: '',
     notes: ''
   });
@@ -139,15 +184,21 @@ const AccountsDashboard = () => {
     transaction_id: '',
     notes: '',
     receipt_number: '',
-    payment_date: new Date().toISOString().split('T')[0]
+    payment_date: new Date().toISOString().split('T')[0],
+    verified: false,
+    receipt_image: null
   });
 
   const [requestForm, setRequestForm] = useState({
-    type: 'fee_change',
+    type: 'salary_payment',
     title: '',
     description: '',
+    amount: 0,
     priority: 'medium',
-    requested_changes: {}
+    recipient_type: 'staff',
+    recipient_id: '',
+    payment_date: new Date().toISOString().split('T')[0],
+    supporting_docs: []
   });
 
   const [expenseForm, setExpenseForm] = useState({
@@ -157,11 +208,53 @@ const AccountsDashboard = () => {
     date: new Date().toISOString().split('T')[0],
     payment_method: 'bank',
     reference: '',
+    notes: '',
+    requires_approval: true,
+    approved: false
+  });
+
+  const [salaryForm, setSalaryForm] = useState({
+    staff_id: '',
+    month: new Date().toISOString().slice(0, 7),
+    basic_salary: 0,
+    allowances: 0,
+    deductions: 0,
+    net_salary: 0,
+    payment_method: 'bank',
+    bank_account: '',
     notes: ''
+  });
+
+  const [additionalFeeForm, setAdditionalFeeForm] = useState({
+    name: '',
+    type: 'activity',
+    amount: 0,
+    applicable_to: 'all', // all, grade, specific_students
+    applicable_grades: [],
+    applicable_students: [],
+    due_date: '',
+    description: '',
+    mandatory: false
+  });
+
+  const [settingsForm, setSettingsForm] = useState({
+    school_name: '',
+    currency: 'KES',
+    receipt_prefix: 'RCP',
+    receipt_start_number: 1001,
+    payment_methods: ['mpesa', 'bank', 'cash'],
+    approval_required: true,
+    approval_threshold: 50000,
+    auto_generate_invoices: true,
+    invoice_due_days: 30,
+    late_fee_percentage: 5,
+    tax_rate: 0,
+    financial_year_start: '2024-01-01'
   });
 
   const grades = ['PP1', 'PP2', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8'];
   const terms = ['Term 1', 'Term 2', 'Term 3'];
+  
   const paymentMethodsList = [
     { value: 'mpesa', label: 'M-Pesa', color: 'green' },
     { value: 'bank', label: 'Bank Transfer', color: 'blue' },
@@ -179,16 +272,30 @@ const AccountsDashboard = () => {
     { value: 'operational', label: 'Operational', color: 'gray' }
   ];
 
+  const additionalFeeTypes = [
+    { value: 'activity', label: 'Activity Fee', icon: Gamepad2 },
+    { value: 'graduation', label: 'Graduation Fee', icon: GraduationCap },
+    { value: 'transport', label: 'Transport Fee', icon: Bus },
+    { value: 'sports', label: 'Sports Fee', icon: Trophy },
+    { value: 'library', label: 'Library Fee', icon: Book },
+    { value: 'laboratory', label: 'Laboratory Fee', icon: Microscope },
+    { value: 'technology', label: 'Technology Fee', icon: Laptop },
+    { value: 'medical', label: 'Medical Fee', icon: Heart },
+    { value: 'music', label: 'Music Fee', icon: Music },
+    { value: 'art', label: 'Art Fee', icon: Palette }
+  ];
+
   const requestTypes = [
-    { value: 'fee_change', label: 'Fee Structure Change', icon: DollarSign },
-    { value: 'payment_approval', label: 'Payment Approval', icon: CreditCard },
-    { value: 'refund_request', label: 'Refund Request', icon: Receipt },
-    { value: 'waiver_request', label: 'Fee Waiver', icon: Shield }
+    { value: 'salary_payment', label: 'Salary Payment', icon: UserCheck },
+    { value: 'expense_payment', label: 'Expense Payment', icon: Receipt },
+    { value: 'fee_waiver', label: 'Fee Waiver', icon: Shield },
+    { value: 'refund_request', label: 'Refund Request', icon: DollarSign }
   ];
 
   useEffect(() => {
     if (user) {
       fetchAccountsData();
+      fetchSettings();
     }
   }, [user, timeRange]);
 
@@ -204,13 +311,16 @@ const AccountsDashboard = () => {
         studentsRes,
         feeStructureRes,
         financialRequestsRes,
-        expensesRes
+        expensesRes,
+        staffRes,
+        paymentRequestsRes,
+        additionalFeesRes
       ] = await Promise.all([
         supabase
           .from('payments')
           .select(`
             *,
-            student:students(name, grade, class),
+            student:students(name, grade, class, has_transport),
             invoice:invoices(invoice_number, total_amount)
           `)
           .eq('school_id', user?.school_id)
@@ -220,7 +330,7 @@ const AccountsDashboard = () => {
           .from('invoices')
           .select(`
             *,
-            student:students(name, grade, class, parent:users(name, phone)),
+            student:students(name, grade, class, parent:users(name, phone), has_transport),
             payments(*)
           `)
           .eq('school_id', user?.school_id)
@@ -228,7 +338,7 @@ const AccountsDashboard = () => {
 
         supabase
           .from('students')
-          .select('id, name, grade, class, is_active, parent:users(name, phone)')
+          .select('id, name, grade, class, is_active, has_transport, parent:users(name, phone)')
           .eq('school_id', user?.school_id)
           .eq('is_active', true),
 
@@ -250,7 +360,25 @@ const AccountsDashboard = () => {
           .select('*')
           .eq('school_id', user?.school_id)
           .order('date', { ascending: false })
-          .limit(50)
+          .limit(50),
+
+        supabase
+          .from('staff')
+          .select('*')
+          .eq('school_id', user?.school_id)
+          .eq('is_active', true),
+
+        supabase
+          .from('payment_requests')
+          .select('*')
+          .eq('school_id', user?.school_id)
+          .order('created_at', { ascending: false }),
+
+        supabase
+          .from('additional_fees')
+          .select('*')
+          .eq('school_id', user?.school_id)
+          .order('created_at', { ascending: false })
       ]);
 
       // Process and set data
@@ -260,6 +388,9 @@ const AccountsDashboard = () => {
       const feeStructureData = feeStructureRes.data || [];
       const pendingRequestsData = financialRequestsRes.data || [];
       const expensesData = expensesRes.data || [];
+      const staffData = staffRes.data || [];
+      const paymentRequestsData = paymentRequestsRes.data || [];
+      const additionalFeesData = additionalFeesRes.data || [];
 
       setPayments(paymentsData);
       setInvoices(invoicesData);
@@ -267,15 +398,18 @@ const AccountsDashboard = () => {
       setFeeStructure(feeStructureData);
       setPendingRequests(pendingRequestsData);
       setExpenses(expensesData);
+      setStaff(staffData);
+      setPaymentRequests(paymentRequestsData);
+      setAdditionalFees(additionalFeesData);
 
       // Calculate comprehensive financial statistics
-      calculateFinancialStats(paymentsData, invoicesData, studentsData, feeStructureData, expensesData);
+      calculateFinancialStats(paymentsData, invoicesData, studentsData, feeStructureData, expensesData, paymentRequestsData);
       
       // Generate demo trends and analytics
       generateFinancialAnalytics(paymentsData, invoicesData, studentsData, expensesData);
 
       // Generate alerts
-      generateAlerts(invoicesData, paymentsData, studentsData);
+      generateAlerts(invoicesData, paymentsData, studentsData, paymentRequestsData);
 
     } catch (error) {
       console.error('❌ Error fetching accounts data:', error);
@@ -285,7 +419,45 @@ const AccountsDashboard = () => {
     }
   };
 
-  const calculateFinancialStats = (paymentsData, invoicesData, studentsData, feeStructureData, expensesData) => {
+  const fetchSettings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('school_settings')
+        .select('*')
+        .eq('school_id', user?.school_id)
+        .single();
+
+      if (data && data.financial_settings) {
+        setSettings(data.financial_settings);
+        setSettingsForm(prev => ({ ...prev, ...data.financial_settings }));
+      }
+    } catch (error) {
+      console.error('Error fetching settings:', error);
+    }
+  };
+
+  const saveSettings = async () => {
+    try {
+      const { error } = await supabase
+        .from('school_settings')
+        .upsert({
+          school_id: user?.school_id,
+          financial_settings: settingsForm,
+          updated_at: new Date().toISOString()
+        });
+
+      if (error) throw error;
+
+      toast.success('Settings saved successfully!');
+      setShowSettings(false);
+      fetchSettings();
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      toast.error('Failed to save settings');
+    }
+  };
+
+  const calculateFinancialStats = (paymentsData, invoicesData, studentsData, feeStructureData, expensesData, paymentRequestsData) => {
     // Real collected amounts
     const totalRevenue = paymentsData
       .filter(p => p.status === 'completed')
@@ -323,6 +495,13 @@ const AccountsDashboard = () => {
     const profitMargin = monthlyRevenue > 0 ? ((monthlyRevenue - totalExpenses) / monthlyRevenue) * 100 : 0;
     const netProfit = monthlyRevenue - totalExpenses;
 
+    // New metrics
+    const pendingApprovals = paymentRequestsData.filter(req => req.status === 'pending').length;
+    const salaryRequests = paymentRequestsData.filter(req => req.type === 'salary_payment').length;
+    const expenseRequests = paymentRequestsData.filter(req => req.type === 'expense_payment').length;
+    const verifiedPayments = paymentsData.filter(p => p.verified).length;
+    const unverifiedPayments = paymentsData.filter(p => !p.verified && p.status === 'completed').length;
+
     setFinancialStats(prev => ({
       ...prev,
       totalRevenue: { ...prev.totalRevenue, real: totalRevenue, expected: expectedMonthlyRevenue * 12 },
@@ -340,7 +519,12 @@ const AccountsDashboard = () => {
       profitMargin,
       feeDefaults: overduePayments,
       totalExpenses,
-      netProfit
+      netProfit,
+      pendingApprovals,
+      salaryRequests,
+      expenseRequests,
+      verifiedPayments,
+      unverifiedPayments
     }));
   };
 
@@ -350,7 +534,9 @@ const AccountsDashboard = () => {
     studentsData.forEach(student => {
       const gradeFee = feeStructureData.find(fee => fee.grade === student.grade);
       if (gradeFee) {
-        totalExpected += gradeFee.tuition_fee + gradeFee.transport_fee + gradeFee.activity_fee + gradeFee.exam_fee;
+        // Only include transport fee if student has transport
+        const transportFee = student.has_transport ? gradeFee.transport_fee : 0;
+        totalExpected += gradeFee.tuition_fee + transportFee + gradeFee.activity_fee + gradeFee.exam_fee;
       }
     });
     
@@ -423,7 +609,7 @@ const AccountsDashboard = () => {
     })));
   };
 
-  const generateAlerts = (invoicesData, paymentsData, studentsData) => {
+  const generateAlerts = (invoicesData, paymentsData, studentsData, paymentRequestsData) => {
     const alerts = [];
 
     // Overdue invoices
@@ -454,6 +640,30 @@ const AccountsDashboard = () => {
         paymentId: payment.id
       });
     });
+
+    // Pending approvals
+    const pendingApprovals = paymentRequestsData.filter(req => req.status === 'pending');
+    if (pendingApprovals.length > 0) {
+      alerts.push({
+        id: 'pending-approvals',
+        type: 'warning',
+        title: 'Pending Approvals',
+        message: `${pendingApprovals.length} payment requests awaiting admin approval`,
+        priority: 'medium'
+      });
+    }
+
+    // Unverified payments
+    const unverifiedPayments = paymentsData.filter(p => !p.verified && p.status === 'completed');
+    if (unverifiedPayments.length > 0) {
+      alerts.push({
+        id: 'unverified-payments',
+        type: 'warning',
+        title: 'Unverified Payments',
+        message: `${unverifiedPayments.length} payments need verification`,
+        priority: 'medium'
+      });
+    }
 
     setAlerts(alerts);
   };
@@ -497,7 +707,7 @@ const AccountsDashboard = () => {
         return;
       }
 
-      const receiptNumber = `RCP-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
+      const receiptNumber = `${settingsForm.receipt_prefix}-${settingsForm.receipt_start_number + payments.length}`;
 
       const { error } = await supabase
         .from('payments')
@@ -510,6 +720,8 @@ const AccountsDashboard = () => {
           receipt_number: paymentForm.receipt_number || receiptNumber,
           notes: paymentForm.notes,
           status: 'completed',
+          verified: paymentForm.verified,
+          receipt_image: paymentForm.receipt_image,
           paid_date: paymentForm.payment_date,
           processed_by: user?.id,
           school_id: user?.school_id,
@@ -526,6 +738,19 @@ const AccountsDashboard = () => {
           .eq('id', paymentForm.invoice_id);
       }
 
+      // Update receipt start number in settings
+      if (!paymentForm.receipt_number) {
+        await supabase
+          .from('school_settings')
+          .update({
+            financial_settings: {
+              ...settingsForm,
+              receipt_start_number: settingsForm.receipt_start_number + 1
+            }
+          })
+          .eq('school_id', user?.school_id);
+      }
+
       toast.success('Payment processed successfully!');
       setShowPaymentModal(false);
       setPaymentForm({
@@ -536,9 +761,12 @@ const AccountsDashboard = () => {
         transaction_id: '',
         notes: '',
         receipt_number: '',
-        payment_date: new Date().toISOString().split('T')[0]
+        payment_date: new Date().toISOString().split('T')[0],
+        verified: false,
+        receipt_image: null
       });
       fetchAccountsData();
+      fetchSettings();
     } catch (error) {
       console.error('Error processing payment:', error);
       toast.error('Failed to process payment');
@@ -552,24 +780,42 @@ const AccountsDashboard = () => {
         return;
       }
 
-      const { error } = await supabase
-        .from('expenses')
-        .insert([{
-          category: expenseForm.category,
-          description: expenseForm.description,
-          amount: parseFloat(expenseForm.amount),
-          date: expenseForm.date,
-          payment_method: expenseForm.payment_method,
-          reference: expenseForm.reference,
-          notes: expenseForm.notes,
-          recorded_by: user?.id,
-          school_id: user?.school_id,
-          created_at: new Date().toISOString()
-        }]);
+      const expenseData = {
+        category: expenseForm.category,
+        description: expenseForm.description,
+        amount: parseFloat(expenseForm.amount),
+        date: expenseForm.date,
+        payment_method: expenseForm.payment_method,
+        reference: expenseForm.reference,
+        notes: expenseForm.notes,
+        requires_approval: expenseForm.requires_approval,
+        approved: !expenseForm.requires_approval, // Auto-approve if no approval required
+        recorded_by: user?.id,
+        school_id: user?.school_id,
+        created_at: new Date().toISOString()
+      };
 
-      if (error) throw error;
+      // If approval is required, create a payment request instead
+      if (expenseForm.requires_approval && expenseForm.amount > settingsForm.approval_threshold) {
+        await submitPaymentRequest({
+          type: 'expense_payment',
+          title: `Expense: ${expenseForm.description}`,
+          description: `Expense payment request for ${expenseForm.category}: ${expenseForm.description}`,
+          amount: expenseForm.amount,
+          priority: expenseForm.amount > 100000 ? 'high' : 'medium',
+          recipient_type: 'vendor',
+          payment_date: expenseForm.date
+        });
+        toast.success('Expense payment request submitted for approval!');
+      } else {
+        const { error } = await supabase
+          .from('expenses')
+          .insert([expenseData]);
 
-      toast.success('Expense recorded successfully!');
+        if (error) throw error;
+        toast.success('Expense recorded successfully!');
+      }
+
       setShowExpenseModal(false);
       setExpenseForm({
         category: 'operational',
@@ -578,12 +824,88 @@ const AccountsDashboard = () => {
         date: new Date().toISOString().split('T')[0],
         payment_method: 'bank',
         reference: '',
-        notes: ''
+        notes: '',
+        requires_approval: true,
+        approved: false
       });
       fetchAccountsData();
     } catch (error) {
       console.error('Error recording expense:', error);
       toast.error('Failed to record expense');
+    }
+  };
+
+  const submitSalaryRequest = async () => {
+    try {
+      if (!salaryForm.staff_id || !salaryForm.net_salary) {
+        toast.error('Please fill all required fields');
+        return;
+      }
+
+      const staffMember = staff.find(s => s.id === salaryForm.staff_id);
+      
+      await submitPaymentRequest({
+        type: 'salary_payment',
+        title: `Salary: ${staffMember?.name} - ${salaryForm.month}`,
+        description: `Salary payment for ${staffMember?.name} for ${salaryForm.month}`,
+        amount: salaryForm.net_salary,
+        priority: 'high',
+        recipient_type: 'staff',
+        recipient_id: salaryForm.staff_id,
+        payment_date: new Date().toISOString().split('T')[0],
+        details: {
+          basic_salary: salaryForm.basic_salary,
+          allowances: salaryForm.allowances,
+          deductions: salaryForm.deductions,
+          net_salary: salaryForm.net_salary,
+          payment_method: salaryForm.payment_method
+        }
+      });
+
+      toast.success('Salary payment request submitted for approval!');
+      setShowSalaryModal(false);
+      setSalaryForm({
+        staff_id: '',
+        month: new Date().toISOString().slice(0, 7),
+        basic_salary: 0,
+        allowances: 0,
+        deductions: 0,
+        net_salary: 0,
+        payment_method: 'bank',
+        bank_account: '',
+        notes: ''
+      });
+      fetchAccountsData();
+    } catch (error) {
+      console.error('Error submitting salary request:', error);
+      toast.error('Failed to submit salary request');
+    }
+  };
+
+  const submitPaymentRequest = async (requestData) => {
+    try {
+      const { error } = await supabase
+        .from('payment_requests')
+        .insert([{
+          type: requestData.type,
+          title: requestData.title,
+          description: requestData.description,
+          amount: requestData.amount,
+          priority: requestData.priority,
+          recipient_type: requestData.recipient_type,
+          recipient_id: requestData.recipient_id,
+          payment_date: requestData.payment_date,
+          details: requestData.details,
+          requested_by: user?.id,
+          school_id: user?.school_id,
+          status: 'pending',
+          created_at: new Date().toISOString()
+        }]);
+
+      if (error) throw error;
+    } catch (error) {
+      console.error('Error submitting payment request:', error);
+      throw error;
     }
   };
 
@@ -602,6 +924,7 @@ const AccountsDashboard = () => {
         activity_fee: parseFloat(feeForm.activity_fee),
         exam_fee: parseFloat(feeForm.exam_fee),
         other_fees: parseFloat(feeForm.other_fees),
+        additional_fees: feeForm.additional_fees,
         effective_date: feeForm.effective_date,
         notes: feeForm.notes,
         school_id: user?.school_id,
@@ -638,6 +961,7 @@ const AccountsDashboard = () => {
         activity_fee: 0,
         exam_fee: 0,
         other_fees: 0,
+        additional_fees: [],
         effective_date: '',
         notes: ''
       });
@@ -648,42 +972,66 @@ const AccountsDashboard = () => {
     }
   };
 
-  const submitAdminRequest = async () => {
+  const createAdditionalFee = async () => {
     try {
-      if (!requestForm.title || !requestForm.description) {
-        toast.error('Title and description are required');
+      if (!additionalFeeForm.name || !additionalFeeForm.amount) {
+        toast.error('Name and amount are required');
         return;
       }
 
       const { error } = await supabase
-        .from('financial_requests')
+        .from('additional_fees')
         .insert([{
-          type: requestForm.type,
-          title: requestForm.title,
-          description: requestForm.description,
-          priority: requestForm.priority,
-          requested_changes: requestForm.requested_changes,
-          requested_by: user?.id,
+          name: additionalFeeForm.name,
+          type: additionalFeeForm.type,
+          amount: parseFloat(additionalFeeForm.amount),
+          applicable_to: additionalFeeForm.applicable_to,
+          applicable_grades: additionalFeeForm.applicable_grades,
+          applicable_students: additionalFeeForm.applicable_students,
+          due_date: additionalFeeForm.due_date,
+          description: additionalFeeForm.description,
+          mandatory: additionalFeeForm.mandatory,
+          created_by: user?.id,
           school_id: user?.school_id,
-          status: 'pending',
           created_at: new Date().toISOString()
         }]);
 
       if (error) throw error;
 
-      toast.success('Request submitted to admin successfully!');
-      setShowRequestModal(false);
-      setRequestForm({
-        type: 'fee_change',
-        title: '',
+      toast.success('Additional fee created successfully!');
+      setShowAdditionalFeeModal(false);
+      setAdditionalFeeForm({
+        name: '',
+        type: 'activity',
+        amount: 0,
+        applicable_to: 'all',
+        applicable_grades: [],
+        applicable_students: [],
+        due_date: '',
         description: '',
-        priority: 'medium',
-        requested_changes: {}
+        mandatory: false
       });
       fetchAccountsData();
     } catch (error) {
-      console.error('Error submitting request:', error);
-      toast.error('Failed to submit request');
+      console.error('Error creating additional fee:', error);
+      toast.error('Failed to create additional fee');
+    }
+  };
+
+  const verifyPayment = async (paymentId, verified) => {
+    try {
+      const { error } = await supabase
+        .from('payments')
+        .update({ verified, verified_by: user?.id, verified_at: new Date().toISOString() })
+        .eq('id', paymentId);
+
+      if (error) throw error;
+
+      toast.success(verified ? 'Payment verified!' : 'Payment verification removed!');
+      fetchAccountsData();
+    } catch (error) {
+      console.error('Error verifying payment:', error);
+      toast.error('Failed to verify payment');
     }
   };
 
@@ -697,7 +1045,10 @@ const AccountsDashboard = () => {
         return;
       }
 
-      const totalAmount = fee.tuition_fee + fee.transport_fee + fee.activity_fee + fee.exam_fee + fee.other_fees;
+      // Calculate total amount including transport only if student has transport
+      const transportFee = student?.has_transport ? fee.transport_fee : 0;
+      const totalAmount = fee.tuition_fee + transportFee + fee.activity_fee + fee.exam_fee + fee.other_fees;
+      
       const invoiceNumber = `INV-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
 
       const { error } = await supabase
@@ -706,11 +1057,11 @@ const AccountsDashboard = () => {
           invoice_number: invoiceNumber,
           student_id: studentId,
           total_amount: totalAmount,
-          due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days from now
+          due_date: new Date(Date.now() + (settingsForm.invoice_due_days || 30) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
           status: 'pending',
           items: [
             { description: 'Tuition Fee', amount: fee.tuition_fee },
-            { description: 'Transport Fee', amount: fee.transport_fee },
+            ...(student?.has_transport ? [{ description: 'Transport Fee', amount: fee.transport_fee }] : []),
             { description: 'Activity Fee', amount: fee.activity_fee },
             { description: 'Exam Fee', amount: fee.exam_fee },
             { description: 'Other Fees', amount: fee.other_fees }
@@ -768,10 +1119,12 @@ const AccountsDashboard = () => {
           </div>
           
           <div className="space-y-1">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Expected</span>
-              <span className="font-medium text-gray-700">{expected}</span>
-            </div>
+            {expected && (
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Expected</span>
+                <span className="font-medium text-gray-700">{expected}</span>
+              </div>
+            )}
             
             {trend && (
               <div className={`flex items-center text-sm ${
@@ -830,6 +1183,12 @@ const AccountsDashboard = () => {
       </Badge>
     );
   };
+
+  const VerificationBadge = ({ verified }) => (
+    <Badge className={verified ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}>
+      {verified ? 'Verified' : 'Unverified'}
+    </Badge>
+  );
 
   const refreshData = () => {
     setRefreshing(true);
@@ -894,6 +1253,14 @@ const AccountsDashboard = () => {
               {showStats ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
               {showStats ? 'Hide Stats' : 'Show Stats'}
             </Button>
+
+            <Button
+              variant="outline"
+              onClick={() => setShowSettings(true)}
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              Settings
+            </Button>
           </div>
 
           <div className="flex items-center space-x-3">
@@ -905,11 +1272,18 @@ const AccountsDashboard = () => {
               Record Expense
             </Button>
             <Button
-              onClick={() => setShowRequestModal(true)}
+              onClick={() => setShowSalaryModal(true)}
               variant="outline"
             >
-              <Send className="h-4 w-4 mr-2" />
-              Request Admin
+              <UserCheck className="h-4 w-4 mr-2" />
+              Request Salary
+            </Button>
+            <Button
+              onClick={() => setShowAdditionalFeeModal(true)}
+              variant="outline"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Additional Fee
             </Button>
             <Button
               onClick={() => setShowFeeModal(true)}
@@ -948,7 +1322,7 @@ const AccountsDashboard = () => {
           </Card>
         )}
 
-        {/* Financial Overview Stats */}
+        {/* Enhanced Financial Overview Stats */}
         {showStats && (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -972,22 +1346,22 @@ const AccountsDashboard = () => {
                 onToggleVisibility={() => toggleStatVisibility('collectionRate')}
               />
               <StatCard
-                title="Pending Payments"
-                value={financialStats.pendingPayments.real}
-                expected={financialStats.pendingPayments.expected}
+                title="Pending Approvals"
+                value={financialStats.pendingApprovals}
+                subtitle={`${financialStats.salaryRequests} salary, ${financialStats.expenseRequests} expense`}
                 icon={Clock}
                 color="yellow"
-                visible={financialStats.pendingPayments.visible}
-                onToggleVisibility={() => toggleStatVisibility('pendingPayments')}
+                visible={true}
+                onToggleVisibility={() => {}}
               />
               <StatCard
-                title="Overdue Payments"
-                value={financialStats.overduePayments.real}
-                expected={financialStats.overduePayments.expected}
-                icon={AlertTriangle}
-                color="red"
-                visible={financialStats.overduePayments.visible}
-                onToggleVisibility={() => toggleStatVisibility('overduePayments')}
+                title="Payment Verification"
+                value={`${financialStats.verifiedPayments}/${financialStats.verifiedPayments + financialStats.unverifiedPayments}`}
+                subtitle={`${financialStats.unverifiedPayments} pending verification`}
+                icon={FileCheck}
+                color="purple"
+                visible={true}
+                onToggleVisibility={() => {}}
               />
             </div>
 
@@ -996,7 +1370,6 @@ const AccountsDashboard = () => {
               <StatCard
                 title="Accounts Receivable"
                 value={`KSh ${financialStats.accountsReceivable.toLocaleString()}`}
-                expected=""
                 icon={Receipt}
                 color="purple"
                 visible={true}
@@ -1005,7 +1378,6 @@ const AccountsDashboard = () => {
               <StatCard
                 title="Cash Flow"
                 value={`KSh ${financialStats.cashFlow.toLocaleString()}`}
-                expected=""
                 icon={TrendingUp}
                 color={financialStats.cashFlow >= 0 ? "green" : "red"}
                 visible={true}
@@ -1014,7 +1386,6 @@ const AccountsDashboard = () => {
               <StatCard
                 title="Profit Margin"
                 value={`${financialStats.profitMargin.toFixed(1)}%`}
-                expected=""
                 icon={ChartBar}
                 color="green"
                 visible={true}
@@ -1023,7 +1394,6 @@ const AccountsDashboard = () => {
               <StatCard
                 title="Total Expenses"
                 value={`KSh ${financialStats.totalExpenses.toLocaleString()}`}
-                expected=""
                 icon={Coins}
                 color="orange"
                 visible={true}
@@ -1034,15 +1404,16 @@ const AccountsDashboard = () => {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="payments">Payments</TabsTrigger>
             <TabsTrigger value="invoices">Invoices</TabsTrigger>
             <TabsTrigger value="fees">Fee Structure</TabsTrigger>
+            <TabsTrigger value="requests">Payment Requests</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
           </TabsList>
 
-          {/* Overview Tab */}
+          {/* Overview Tab - Updated with new metrics */}
           <TabsContent value="overview" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <FinancialChart
@@ -1104,7 +1475,10 @@ const AccountsDashboard = () => {
                         </div>
                         <div className="text-right">
                           <p className="font-semibold">KSh {payment.amount.toLocaleString()}</p>
-                          <PaymentStatusBadge status={payment.status} />
+                          <div className="flex items-center space-x-2 mt-1">
+                            <PaymentStatusBadge status={payment.status} />
+                            <VerificationBadge verified={payment.verified} />
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -1118,13 +1492,16 @@ const AccountsDashboard = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {pendingRequests.slice(0, 5).map(request => (
+                    {paymentRequests.filter(req => req.status === 'pending').slice(0, 5).map(request => (
                       <div key={request.id} className="p-3 border rounded-lg">
-                        <p className="font-medium">{request.title}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="font-medium">{request.title}</p>
+                          <Badge variant="outline" className="capitalize">
+                            {request.priority}
+                          </Badge>
+                        </div>
                         <p className="text-sm text-gray-600 truncate">{request.description}</p>
-                        <Badge variant="outline" className="mt-2 capitalize">
-                          {request.priority}
-                        </Badge>
+                        <p className="text-sm font-semibold mt-1">KSh {request.amount.toLocaleString()}</p>
                       </div>
                     ))}
                   </div>
@@ -1133,7 +1510,7 @@ const AccountsDashboard = () => {
             </div>
           </TabsContent>
 
-          {/* Payments Tab */}
+          {/* Payments Tab - Enhanced with verification */}
           <TabsContent value="payments" className="space-y-6">
             <Card>
               <CardHeader>
@@ -1161,6 +1538,7 @@ const AccountsDashboard = () => {
                         <th className="text-left p-3">Method</th>
                         <th className="text-left p-3">Date</th>
                         <th className="text-left p-3">Status</th>
+                        <th className="text-left p-3">Verification</th>
                         <th className="text-left p-3">Receipt</th>
                         <th className="text-left p-3">Actions</th>
                       </tr>
@@ -1172,6 +1550,12 @@ const AccountsDashboard = () => {
                             <div>
                               <div className="font-medium">{payment.student?.name}</div>
                               <div className="text-sm text-gray-600">{payment.student?.grade}</div>
+                              {payment.student?.has_transport && (
+                                <Badge variant="outline" className="bg-blue-50 text-blue-700 text-xs">
+                                  <Truck className="h-3 w-3 mr-1" />
+                                  Transport
+                                </Badge>
+                              )}
                             </div>
                           </td>
                           <td className="p-3 font-semibold">
@@ -1188,13 +1572,36 @@ const AccountsDashboard = () => {
                           <td className="p-3">
                             <PaymentStatusBadge status={payment.status} />
                           </td>
+                          <td className="p-3">
+                            <VerificationBadge verified={payment.verified} />
+                          </td>
                           <td className="p-3 text-sm font-mono">
                             {payment.receipt_number}
                           </td>
                           <td className="p-3">
-                            <Button variant="ghost" size="sm">
-                              <Eye className="h-4 w-4" />
-                            </Button>
+                            <div className="flex space-x-2">
+                              {!payment.verified && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm"
+                                  onClick={() => verifyPayment(payment.id, true)}
+                                >
+                                  <CheckCircle className="h-4 w-4 text-green-600" />
+                                </Button>
+                              )}
+                              {payment.verified && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm"
+                                  onClick={() => verifyPayment(payment.id, false)}
+                                >
+                                  <XCircle className="h-4 w-4 text-red-600" />
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="sm">
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1205,7 +1612,7 @@ const AccountsDashboard = () => {
             </Card>
           </TabsContent>
 
-          {/* Invoices Tab */}
+          {/* Invoices Tab - Updated with transport info */}
           <TabsContent value="invoices" className="space-y-6">
             <Card>
               <CardHeader>
@@ -1217,6 +1624,7 @@ const AccountsDashboard = () => {
                     <thead>
                       <tr className="border-b">
                         <th className="text-left p-3">Student</th>
+                        <th className="text-left p-3">Transport</th>
                         <th className="text-left p-3">Invoice #</th>
                         <th className="text-left p-3">Amount</th>
                         <th className="text-left p-3">Due Date</th>
@@ -1232,6 +1640,18 @@ const AccountsDashboard = () => {
                               <div className="font-medium">{invoice.student?.name}</div>
                               <div className="text-sm text-gray-600">{invoice.student?.grade}</div>
                             </div>
+                          </td>
+                          <td className="p-3">
+                            {invoice.student?.has_transport ? (
+                              <Badge variant="outline" className="bg-green-50 text-green-700">
+                                <Bus className="h-3 w-3 mr-1" />
+                                Included
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="bg-gray-50 text-gray-700">
+                                Not Included
+                              </Badge>
+                            )}
                           </td>
                           <td className="p-3 font-mono text-sm">
                             {invoice.invoice_number}
@@ -1268,16 +1688,25 @@ const AccountsDashboard = () => {
             </Card>
           </TabsContent>
 
-          {/* Fee Structure Tab */}
+          {/* Fee Structure Tab - Enhanced with additional fees */}
           <TabsContent value="fees" className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   <span>Fee Structure</span>
-                  <Button onClick={() => setShowFeeModal(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Fee Structure
-                  </Button>
+                  <div className="flex space-x-2">
+                    <Button 
+                      onClick={() => setShowAdditionalFeeModal(true)}
+                      variant="outline"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Additional Fee
+                    </Button>
+                    <Button onClick={() => setShowFeeModal(true)}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Fee Structure
+                    </Button>
+                  </div>
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -1290,6 +1719,7 @@ const AccountsDashboard = () => {
                         <th className="text-left p-3">Tuition</th>
                         <th className="text-left p-3">Transport</th>
                         <th className="text-left p-3">Activities</th>
+                        <th className="text-left p-3">Additional Fees</th>
                         <th className="text-left p-3">Total</th>
                         <th className="text-left p-3">Effective Date</th>
                         <th className="text-left p-3">Actions</th>
@@ -1298,6 +1728,7 @@ const AccountsDashboard = () => {
                     <tbody>
                       {feeStructure.map(fee => {
                         const total = fee.tuition_fee + fee.transport_fee + fee.activity_fee + fee.exam_fee + fee.other_fees;
+                        const additionalFeesTotal = fee.additional_fees?.reduce((sum, item) => sum + item.amount, 0) || 0;
                         return (
                           <tr key={fee.id} className="border-b hover:bg-gray-50">
                             <td className="p-3 font-medium">{fee.grade}</td>
@@ -1305,8 +1736,17 @@ const AccountsDashboard = () => {
                             <td className="p-3">KSh {fee.tuition_fee.toLocaleString()}</td>
                             <td className="p-3">KSh {fee.transport_fee.toLocaleString()}</td>
                             <td className="p-3">KSh {fee.activity_fee.toLocaleString()}</td>
+                            <td className="p-3">
+                              {additionalFeesTotal > 0 ? (
+                                <Badge variant="outline" className="bg-purple-50 text-purple-700">
+                                  KSh {additionalFeesTotal.toLocaleString()}
+                                </Badge>
+                              ) : (
+                                <span className="text-gray-400">-</span>
+                              )}
+                            </td>
                             <td className="p-3 font-semibold">
-                              KSh {total.toLocaleString()}
+                              KSh {(total + additionalFeesTotal).toLocaleString()}
                             </td>
                             <td className="p-3 text-sm">
                               {new Date(fee.effective_date).toLocaleDateString()}
@@ -1325,6 +1765,7 @@ const AccountsDashboard = () => {
                                     activity_fee: fee.activity_fee,
                                     exam_fee: fee.exam_fee,
                                     other_fees: fee.other_fees,
+                                    additional_fees: fee.additional_fees || [],
                                     effective_date: fee.effective_date,
                                     notes: fee.notes
                                   });
@@ -1337,6 +1778,122 @@ const AccountsDashboard = () => {
                           </tr>
                         );
                       })}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Additional Fees Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Additional Fees</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {additionalFees.map(fee => {
+                    const FeeIcon = additionalFeeTypes.find(t => t.value === fee.type)?.icon || DollarSign;
+                    return (
+                      <Card key={fee.id} className="p-4">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                            <FeeIcon className="h-5 w-5 text-blue-600" />
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="font-semibold">{fee.name}</h4>
+                            <p className="text-sm text-gray-600">{fee.description}</p>
+                            <p className="text-lg font-bold text-green-600">
+                              KSh {fee.amount.toLocaleString()}
+                            </p>
+                            <div className="flex items-center space-x-2 mt-1">
+                              <Badge variant="outline" className="capitalize text-xs">
+                                {fee.type}
+                              </Badge>
+                              {fee.mandatory && (
+                                <Badge variant="destructive" className="text-xs">
+                                  Mandatory
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* New Payment Requests Tab */}
+          <TabsContent value="requests" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment Requests</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-3">Type</th>
+                        <th className="text-left p-3">Title</th>
+                        <th className="text-left p-3">Amount</th>
+                        <th className="text-left p-3">Recipient</th>
+                        <th className="text-left p-3">Priority</th>
+                        <th className="text-left p-3">Status</th>
+                        <th className="text-left p-3">Requested Date</th>
+                        <th className="text-left p-3">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paymentRequests.slice(0, 10).map(request => (
+                        <tr key={request.id} className="border-b hover:bg-gray-50">
+                          <td className="p-3">
+                            <Badge variant="outline" className="capitalize">
+                              {request.type.replace('_', ' ')}
+                            </Badge>
+                          </td>
+                          <td className="p-3">
+                            <div>
+                              <div className="font-medium">{request.title}</div>
+                              <div className="text-sm text-gray-600 truncate max-w-xs">
+                                {request.description}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-3 font-semibold">
+                            KSh {request.amount.toLocaleString()}
+                          </td>
+                          <td className="p-3 capitalize">
+                            {request.recipient_type}
+                          </td>
+                          <td className="p-3">
+                            <Badge variant={
+                              request.priority === 'high' ? 'destructive' : 
+                              request.priority === 'medium' ? 'default' : 'outline'
+                            }>
+                              {request.priority}
+                            </Badge>
+                          </td>
+                          <td className="p-3">
+                            <Badge variant={
+                              request.status === 'approved' ? 'default' :
+                              request.status === 'rejected' ? 'destructive' : 'outline'
+                            }>
+                              {request.status}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-sm">
+                            {new Date(request.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="p-3">
+                            <Button variant="ghost" size="sm">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -1417,6 +1974,7 @@ const AccountsDashboard = () => {
                         <th className="text-left p-3">Amount</th>
                         <th className="text-left p-3">Date</th>
                         <th className="text-left p-3">Method</th>
+                        <th className="text-left p-3">Approval</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1437,6 +1995,23 @@ const AccountsDashboard = () => {
                           <td className="p-3">
                             <span className="capitalize">{expense.payment_method}</span>
                           </td>
+                          <td className="p-3">
+                            {expense.requires_approval ? (
+                              expense.approved ? (
+                                <Badge variant="default" className="bg-green-100 text-green-800">
+                                  Approved
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-yellow-100 text-yellow-800">
+                                  Pending
+                                </Badge>
+                              )
+                            ) : (
+                              <Badge variant="outline" className="bg-gray-100 text-gray-800">
+                                Auto-approved
+                              </Badge>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1447,10 +2022,10 @@ const AccountsDashboard = () => {
           </TabsContent>
         </Tabs>
 
-        {/* Fee Structure Modal */}
+        {/* Enhanced Fee Structure Modal */}
         {showFeeModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold">
                   {selectedFee ? 'Edit Fee Structure' : 'Create Fee Structure'}
@@ -1549,6 +2124,59 @@ const AccountsDashboard = () => {
                   </div>
                 </div>
 
+                {/* Additional Fees Section */}
+                <div>
+                  <label className="block text-sm font-medium mb-2">Additional Fees</label>
+                  <div className="space-y-2">
+                    {feeForm.additional_fees.map((fee, index) => (
+                      <div key={index} className="flex items-center space-x-2 p-2 border rounded">
+                        <Input
+                          placeholder="Fee name"
+                          value={fee.name}
+                          onChange={(e) => {
+                            const newFees = [...feeForm.additional_fees];
+                            newFees[index].name = e.target.value;
+                            setFeeForm({...feeForm, additional_fees: newFees});
+                          }}
+                        />
+                        <Input
+                          type="number"
+                          placeholder="Amount"
+                          value={fee.amount}
+                          onChange={(e) => {
+                            const newFees = [...feeForm.additional_fees];
+                            newFees[index].amount = e.target.value;
+                            setFeeForm({...feeForm, additional_fees: newFees});
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            const newFees = feeForm.additional_fees.filter((_, i) => i !== index);
+                            setFeeForm({...feeForm, additional_fees: newFees});
+                          }}
+                        >
+                          ×
+                        </Button>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setFeeForm({
+                          ...feeForm,
+                          additional_fees: [...feeForm.additional_fees, { name: '', amount: 0 }]
+                        });
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Custom Fee
+                    </Button>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium mb-2">Notes</label>
                   <textarea
@@ -1573,7 +2201,7 @@ const AccountsDashboard = () => {
           </div>
         )}
 
-        {/* Payment Modal */}
+        {/* Enhanced Payment Modal with Verification */}
         {showPaymentModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
@@ -1594,7 +2222,8 @@ const AccountsDashboard = () => {
                     <option value="">Select Student</option>
                     {students.map(student => (
                       <option key={student.id} value={student.id}>
-                        {student.name} - {student.grade}
+                        {student.name} - {student.grade} 
+                        {student.has_transport && ' (Transport)'}
                       </option>
                     ))}
                   </select>
@@ -1639,6 +2268,34 @@ const AccountsDashboard = () => {
                     type="date"
                     value={paymentForm.payment_date}
                     onChange={(e) => setPaymentForm({...paymentForm, payment_date: e.target.value})}
+                  />
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="verified"
+                    checked={paymentForm.verified}
+                    onChange={(e) => setPaymentForm({...paymentForm, verified: e.target.checked})}
+                    className="rounded border-gray-300"
+                  />
+                  <label htmlFor="verified" className="text-sm font-medium">
+                    Mark as verified
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Receipt Image (Optional)</label>
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (file) {
+                        // In a real app, you would upload this to storage
+                        setPaymentForm({...paymentForm, receipt_image: file.name});
+                      }
+                    }}
                   />
                 </div>
 
@@ -1732,9 +2389,22 @@ const AccountsDashboard = () => {
                   </select>
                 </div>
 
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="requires_approval"
+                    checked={expenseForm.requires_approval}
+                    onChange={(e) => setExpenseForm({...expenseForm, requires_approval: e.target.checked})}
+                    className="rounded border-gray-300"
+                  />
+                  <label htmlFor="requires_approval" className="text-sm font-medium">
+                    Requires admin approval
+                  </label>
+                </div>
+
                 <div className="flex space-x-3 pt-4">
                   <Button type="submit" className="flex-1">
-                    Record Expense
+                    {expenseForm.requires_approval ? 'Submit for Approval' : 'Record Expense'}
                   </Button>
                   <Button type="button" variant="outline" onClick={() => setShowExpenseModal(false)}>
                     Cancel
@@ -1745,72 +2415,380 @@ const AccountsDashboard = () => {
           </div>
         )}
 
-        {/* Admin Request Modal */}
-        {showRequestModal && (
+        {/* Salary Request Modal */}
+        {showSalaryModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Submit Request to Admin</h3>
-                <Button variant="ghost" onClick={() => setShowRequestModal(false)}>×</Button>
+                <h3 className="text-lg font-semibold">Request Salary Payment</h3>
+                <Button variant="ghost" onClick={() => setShowSalaryModal(false)}>×</Button>
               </div>
 
-              <form onSubmit={(e) => { e.preventDefault(); submitAdminRequest(); }} className="space-y-4">
+              <form onSubmit={(e) => { e.preventDefault(); submitSalaryRequest(); }} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Request Type</label>
+                  <label className="block text-sm font-medium mb-2">Staff Member *</label>
                   <select
-                    value={requestForm.type}
-                    onChange={(e) => setRequestForm({...requestForm, type: e.target.value})}
+                    value={salaryForm.staff_id}
+                    onChange={(e) => setSalaryForm({...salaryForm, staff_id: e.target.value})}
                     className="w-full p-2 border rounded"
                     required
                   >
-                    {requestTypes.map(type => (
+                    <option value="">Select Staff</option>
+                    {staff.map(staffMember => (
+                      <option key={staffMember.id} value={staffMember.id}>
+                        {staffMember.name} - {staffMember.position}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Month *</label>
+                  <Input
+                    type="month"
+                    value={salaryForm.month}
+                    onChange={(e) => setSalaryForm({...salaryForm, month: e.target.value})}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Basic Salary</label>
+                    <Input
+                      type="number"
+                      value={salaryForm.basic_salary}
+                      onChange={(e) => {
+                        const basic = parseFloat(e.target.value) || 0;
+                        const net = basic + salaryForm.allowances - salaryForm.deductions;
+                        setSalaryForm({...salaryForm, basic_salary: basic, net_salary: net});
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Allowances</label>
+                    <Input
+                      type="number"
+                      value={salaryForm.allowances}
+                      onChange={(e) => {
+                        const allowances = parseFloat(e.target.value) || 0;
+                        const net = salaryForm.basic_salary + allowances - salaryForm.deductions;
+                        setSalaryForm({...salaryForm, allowances, net_salary: net});
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Deductions</label>
+                    <Input
+                      type="number"
+                      value={salaryForm.deductions}
+                      onChange={(e) => {
+                        const deductions = parseFloat(e.target.value) || 0;
+                        const net = salaryForm.basic_salary + salaryForm.allowances - deductions;
+                        setSalaryForm({...salaryForm, deductions, net_salary: net});
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Net Salary</label>
+                    <Input
+                      type="number"
+                      value={salaryForm.net_salary}
+                      readOnly
+                      className="bg-gray-100 font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Payment Method</label>
+                  <select
+                    value={salaryForm.payment_method}
+                    onChange={(e) => setSalaryForm({...salaryForm, payment_method: e.target.value})}
+                    className="w-full p-2 border rounded"
+                  >
+                    {paymentMethodsList.map(method => (
+                      <option key={method.value} value={method.value}>{method.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {salaryForm.payment_method === 'bank' && (
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Bank Account</label>
+                    <Input
+                      value={salaryForm.bank_account}
+                      onChange={(e) => setSalaryForm({...salaryForm, bank_account: e.target.value})}
+                      placeholder="Account number"
+                    />
+                  </div>
+                )}
+
+                <div className="flex space-x-3 pt-4">
+                  <Button type="submit" className="flex-1">
+                    Submit for Approval
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setShowSalaryModal(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Additional Fee Modal */}
+        {showAdditionalFeeModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">Create Additional Fee</h3>
+                <Button variant="ghost" onClick={() => setShowAdditionalFeeModal(false)}>×</Button>
+              </div>
+
+              <form onSubmit={(e) => { e.preventDefault(); createAdditionalFee(); }} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium mb-2">Fee Name *</label>
+                  <Input
+                    value={additionalFeeForm.name}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, name: e.target.value})}
+                    placeholder="e.g., Graduation Fee, Sports Fee"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Fee Type *</label>
+                  <select
+                    value={additionalFeeForm.type}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, type: e.target.value})}
+                    className="w-full p-2 border rounded"
+                    required
+                  >
+                    {additionalFeeTypes.map(type => (
                       <option key={type.value} value={type.value}>{type.label}</option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">Title *</label>
+                  <label className="block text-sm font-medium mb-2">Amount *</label>
                   <Input
-                    value={requestForm.title}
-                    onChange={(e) => setRequestForm({...requestForm, title: e.target.value})}
-                    placeholder="Brief title of your request"
+                    type="number"
+                    value={additionalFeeForm.amount}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, amount: e.target.value})}
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">Description *</label>
-                  <textarea
-                    value={requestForm.description}
-                    onChange={(e) => setRequestForm({...requestForm, description: e.target.value})}
-                    className="w-full p-2 border rounded"
-                    rows={4}
-                    placeholder="Detailed description of your request..."
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2">Priority</label>
+                  <label className="block text-sm font-medium mb-2">Applicable To</label>
                   <select
-                    value={requestForm.priority}
-                    onChange={(e) => setRequestForm({...requestForm, priority: e.target.value})}
+                    value={additionalFeeForm.applicable_to}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, applicable_to: e.target.value})}
                     className="w-full p-2 border rounded"
                   >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
+                    <option value="all">All Students</option>
+                    <option value="grade">Specific Grades</option>
+                    <option value="specific_students">Specific Students</option>
                   </select>
+                </div>
+
+                {additionalFeeForm.applicable_to === 'grade' && (
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Select Grades</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {grades.map(grade => (
+                        <label key={grade} className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            checked={additionalFeeForm.applicable_grades.includes(grade)}
+                            onChange={(e) => {
+                              const grades = e.target.checked
+                                ? [...additionalFeeForm.applicable_grades, grade]
+                                : additionalFeeForm.applicable_grades.filter(g => g !== grade);
+                              setAdditionalFeeForm({...additionalFeeForm, applicable_grades: grades});
+                            }}
+                            className="rounded border-gray-300"
+                          />
+                          <span className="text-sm">{grade}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Due Date</label>
+                  <Input
+                    type="date"
+                    value={additionalFeeForm.due_date}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, due_date: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Description</label>
+                  <textarea
+                    value={additionalFeeForm.description}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, description: e.target.value})}
+                    className="w-full p-2 border rounded"
+                    rows={3}
+                    placeholder="Description of this additional fee..."
+                  />
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="mandatory"
+                    checked={additionalFeeForm.mandatory}
+                    onChange={(e) => setAdditionalFeeForm({...additionalFeeForm, mandatory: e.target.checked})}
+                    className="rounded border-gray-300"
+                  />
+                  <label htmlFor="mandatory" className="text-sm font-medium">
+                    Mandatory fee (all applicable students must pay)
+                  </label>
                 </div>
 
                 <div className="flex space-x-3 pt-4">
                   <Button type="submit" className="flex-1">
-                    <Send className="h-4 w-4 mr-2" />
-                    Submit Request
+                    Create Additional Fee
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setShowRequestModal(false)}>
+                  <Button type="button" variant="outline" onClick={() => setShowAdditionalFeeModal(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Settings Modal */}
+        {showSettings && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">Financial Settings</h3>
+                <Button variant="ghost" onClick={() => setShowSettings(false)}>×</Button>
+              </div>
+
+              <form onSubmit={(e) => { e.preventDefault(); saveSettings(); }} className="space-y-6">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Currency</label>
+                    <select
+                      value={settingsForm.currency}
+                      onChange={(e) => setSettingsForm({...settingsForm, currency: e.target.value})}
+                      className="w-full p-2 border rounded"
+                    >
+                      <option value="KES">Kenyan Shilling (KES)</option>
+                      <option value="USD">US Dollar (USD)</option>
+                      <option value="EUR">Euro (EUR)</option>
+                      <option value="GBP">British Pound (GBP)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Receipt Prefix</label>
+                    <Input
+                      value={settingsForm.receipt_prefix}
+                      onChange={(e) => setSettingsForm({...settingsForm, receipt_prefix: e.target.value})}
+                      placeholder="RCP"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Receipt Start Number</label>
+                    <Input
+                      type="number"
+                      value={settingsForm.receipt_start_number}
+                      onChange={(e) => setSettingsForm({...settingsForm, receipt_start_number: parseInt(e.target.value)})}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Invoice Due Days</label>
+                    <Input
+                      type="number"
+                      value={settingsForm.invoice_due_days}
+                      onChange={(e) => setSettingsForm({...settingsForm, invoice_due_days: parseInt(e.target.value)})}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Late Fee Percentage</label>
+                    <Input
+                      type="number"
+                      value={settingsForm.late_fee_percentage}
+                      onChange={(e) => setSettingsForm({...settingsForm, late_fee_percentage: parseFloat(e.target.value)})}
+                      step="0.1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Approval Threshold</label>
+                    <Input
+                      type="number"
+                      value={settingsForm.approval_threshold}
+                      onChange={(e) => setSettingsForm({...settingsForm, approval_threshold: parseInt(e.target.value)})}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2">Allowed Payment Methods</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {paymentMethodsList.map(method => (
+                      <label key={method.value} className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          checked={settingsForm.payment_methods.includes(method.value)}
+                          onChange={(e) => {
+                            const methods = e.target.checked
+                              ? [...settingsForm.payment_methods, method.value]
+                              : settingsForm.payment_methods.filter(m => m !== method.value);
+                            setSettingsForm({...settingsForm, payment_methods: methods});
+                          }}
+                          className="rounded border-gray-300"
+                        />
+                        <span className="text-sm">{method.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.approval_required}
+                      onChange={(e) => setSettingsForm({...settingsForm, approval_required: e.target.checked})}
+                      className="rounded border-gray-300"
+                    />
+                    <span className="text-sm font-medium">Require admin approval for payments</span>
+                  </label>
+
+                  <label className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.auto_generate_invoices}
+                      onChange={(e) => setSettingsForm({...settingsForm, auto_generate_invoices: e.target.checked})}
+                      className="rounded border-gray-300"
+                    />
+                    <span className="text-sm font-medium">Auto-generate invoices at term start</span>
+                  </label>
+                </div>
+
+                <div className="flex space-x-3 pt-4">
+                  <Button type="submit" className="flex-1">
+                    Save Settings
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setShowSettings(false)}>
                     Cancel
                   </Button>
                 </div>
