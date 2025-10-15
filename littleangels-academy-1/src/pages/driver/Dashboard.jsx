@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import DashboardHeader from '../../components/DashboardHeader';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
+import useDashboardData from '../../hooks/useDashboardData';
 import { 
   Bus, 
   MapPin, 
@@ -84,6 +85,8 @@ const DriverDashboard = () => {
     fuelEfficiency: 0,
     distanceCovered: 0
   });
+  // Shared dashboard stats for the school
+  const { loading: hubLoading, stats: hubStats, refresh: refreshHub } = useDashboardData(user?.school_id);
   const [quickActions, setQuickActions] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [selectedTab, setSelectedTab] = useState('overview');
@@ -214,6 +217,16 @@ const DriverDashboard = () => {
       stopGPSTracking();
     };
   }, [user]);
+
+  // Map shared hub stats into driverStats for consistent KPIs
+  useEffect(() => {
+    if (!hubStats) return;
+    setDriverStats(prev => ({
+      ...prev,
+      totalStudents: hubStats.totalStudents || prev.totalStudents,
+      presentToday: hubStats.presentToday || prev.presentToday
+    }));
+  }, [hubStats]);
 
   const fetchData = async () => {
     try {
@@ -922,13 +935,16 @@ const DriverDashboard = () => {
                   </Badge>
                 )}
                 <Button
-                  onClick={fetchData}
+                  onClick={() => {
+                    fetchData();
+                    try { refreshHub && refreshHub(); } catch (e) { /* ignore */ }
+                  }}
                   variant="outline"
                   size="sm"
-                  disabled={refreshing}
+                  disabled={refreshing || hubLoading}
                   className="transition-all duration-200 hover:scale-105"
                 >
-                  <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`h-4 w-4 mr-2 ${refreshing || hubLoading ? 'animate-spin' : ''}`} />
                   Refresh
                 </Button>
               </div>
@@ -958,7 +974,7 @@ const DriverDashboard = () => {
             value={driverStats.presentToday} 
             icon={CheckCircle} 
             color="green"
-            description={`${Math.round((driverStats.presentToday / driverStats.totalStudents) * 100)}% attendance`}
+            description={`${driverStats.totalStudents > 0 ? Math.round((driverStats.presentToday / driverStats.totalStudents) * 100) : 0}% attendance`}
             trend={2.5}
           />
           <StatCard 

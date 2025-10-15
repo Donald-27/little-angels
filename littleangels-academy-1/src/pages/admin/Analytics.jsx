@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { 
   BarChart3, 
   TrendingUp, 
+  TrendingDown,
   Users, 
   Bus, 
   Calendar, 
@@ -33,7 +34,6 @@ import {
   BarChart,
   AlertCircle,
   ThumbsUp,
-  TrendingDown,
   MoreVertical,
   ChevronDown,
   ChevronUp,

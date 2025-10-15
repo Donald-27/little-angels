@@ -19,6 +19,8 @@ const ParentTracking = () => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [vehicleLocation, setVehicleLocation] = useState(null);
   const [routeData, setRouteData] = useState(null);
+  const [vehicleInfo, setVehicleInfo] = useState(null);
+  const [driverInfo, setDriverInfo] = useState(null);
   const [attendanceStatus, setAttendanceStatus] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [mapCenter, setMapCenter] = useState([-1.2921, 36.8219]); // Nairobi coordinates
@@ -31,10 +33,23 @@ const ParentTracking = () => {
     if (selectedStudent) {
       loadVehicleTracking();
       loadAttendanceStatus();
+      loadVehicleAndDriver();
       
       // Update tracking every 30 seconds
       const interval = setInterval(loadVehicleTracking, 30000);
-      return () => clearInterval(interval);
+      // subscribe to realtime updates for the vehicle
+      const vehicleId = selectedStudent?.vehicle_id || selectedStudent?.vehicles?.id || selectedStudent?.route_vehicle_id
+      const channel = supabase
+        .channel(`parent-tracking-${vehicleId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'live_tracking', filter: `vehicle_id=eq.${vehicleId}` }, payload => {
+          if (payload?.record) setVehicleLocation(payload.record)
+        })
+        .subscribe()
+
+      return () => {
+        clearInterval(interval);
+        try { channel.unsubscribe() } catch (e) {}
+      }
     }
   }, [selectedStudent]);
 
@@ -67,13 +82,14 @@ const ParentTracking = () => {
 
   const loadVehicleTracking = async () => {
     if (!selectedStudent) return;
-
+    const vehicleId = selectedStudent?.vehicle_id || selectedStudent?.vehicles?.id
+    if (!vehicleId) return
     try {
       // Get latest tracking data for the vehicle
       const { data, error } = await supabase
         .from('live_tracking')
         .select('*')
-        .eq('vehicle_id', selectedStudent.vehicles?.id)
+        .eq('vehicle_id', vehicleId)
         .order('timestamp', { ascending: false })
         .limit(1)
         .single();
@@ -90,6 +106,22 @@ const ParentTracking = () => {
       console.error('Error loading vehicle tracking:', error);
     }
   };
+
+  const loadVehicleAndDriver = async () => {
+    try {
+      const vehicleId = selectedStudent?.vehicle_id || selectedStudent?.vehicles?.id
+      if (!vehicleId) return
+      const { data: vdata, error: vErr } = await supabase.from('vehicles').select('id, plate_number, driver_id').eq('id', vehicleId).single()
+      if (vErr) throw vErr
+      setVehicleInfo(vdata)
+      if (vdata?.driver_id) {
+        const { data: ddata, error: dErr } = await supabase.from('users').select('id, name, phone').eq('id', vdata.driver_id).single()
+        if (!dErr) setDriverInfo(ddata)
+      }
+    } catch (e) {
+      console.error('Error loading vehicle/driver info', e)
+    }
+  }
 
   const loadAttendanceStatus = async () => {
     if (!selectedStudent) return;
@@ -263,6 +295,10 @@ const ParentTracking = () => {
                   vehicleLocation ? getVehicleStatusColor(vehicleLocation.status) : 'text-gray-600 bg-gray-100'
                 }`}>
                   {vehicleLocation ? vehicleLocation.status : 'Unknown'}
+                  <div className="text-xs text-gray-500 mt-1">
+                    {vehicleInfo?.plate_number ? `Plate: ${vehicleInfo.plate_number}` : ''}
+                    {driverInfo?.phone ? ` • Driver: ${driverInfo.name} ${driverInfo.phone}` : ''}
+                  </div>
                 </div>
               </div>
               <div className="bg-gray-50 p-4 rounded-lg">
@@ -298,6 +334,8 @@ const ParentTracking = () => {
                         <strong>Bus Location</strong><br />
                         Speed: {vehicleLocation.speed?.toFixed(1) || 0} km/h<br />
                         Status: {vehicleLocation.status}<br />
+                        Plate: {vehicleInfo?.plate_number || 'N/A'}<br />
+                        Driver: {driverInfo?.name || 'N/A'} — {driverInfo?.phone || 'N/A'}<br />
                         Time: {formatTime(vehicleLocation.timestamp)}
                       </div>
                     </Popup>

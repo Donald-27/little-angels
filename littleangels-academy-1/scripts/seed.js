@@ -34,40 +34,164 @@ async function upsertSchool() {
 }
 
 async function createAuthUser(email, password, name, role, schoolId) {
-  // Create auth user with proper metadata
-  const { data: authRes, error: authError } = await supabase.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { name },
-    app_metadata: { role, school_id: schoolId }
-  })
-  if (authError) throw authError
-
-  const userId = authRes.user.id
-
-  // Insert profile row
-  const { data: profile, error: profileError } = await supabase
-    .from('users')
-    .upsert({
-      id: userId,
-      email,
-      name,
-      role,
-      school_id: schoolId,
-      is_active: true,
-      phone: '+254700000000',
-      address: 'Nairobi, Kenya',
-      preferences: {
-        language: 'en',
-        notifications: { sms: true, email: true, whatsapp: false, push: true },
-        theme: 'light'
+  try {
+    // Try to create auth user with proper metadata. The Supabase admin API may
+    // either return an error object or throw an AuthApiError when the email
+    // already exists, so we handle both cases and fall back to locating the
+    // existing user and updating metadata/profile.
+    let authRes = null
+    try {
+      const res = await supabase.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { name },
+        app_metadata: { role, school_id: schoolId }
+      })
+      authRes = res?.data ? res.data : res
+      // Some versions return { data, error }
+      if (res?.error) {
+        throw res.error
       }
-    })
-    .select('*')
-    .single()
-  if (profileError) throw profileError
-  return profile
+    } catch (createErr) {
+      // If the error indicates an existing email, attempt to find the user
+      const msg = createErr?.message || String(createErr)
+      if (createErr?.status === 422 || msg.toLowerCase().includes('already') || msg.toLowerCase().includes('email_exists') || msg.toLowerCase().includes('user with this email')) {
+        console.log(`   ⚠️ User already exists: ${email} — resolving existing user`)
+
+        // First try the admin listUsers endpoint
+        try {
+          const { data: listRes, error: listErr } = await supabase.auth.admin.listUsers()
+          if (listErr) throw listErr
+          const existing = listRes?.users?.find(u => u.email === email)
+          if (existing) {
+            // Update metadata for the existing user (best-effort)
+            const { error: updErr } = await supabase.auth.admin.updateUserById(existing.id, {
+              email_confirm: true,
+              user_metadata: { name },
+              app_metadata: { role, school_id: schoolId }
+            })
+            if (updErr) console.warn('   ⚠️ Could not update auth metadata:', updErr.message)
+
+            // Ensure profile row exists/updated
+            const { data: profile, error: profileError } = await supabase
+              .from('users')
+              .upsert({
+                id: existing.id,
+                email,
+                name,
+                role,
+                school_id: schoolId,
+                is_active: true,
+                phone: '+254700000000',
+                address: 'Nairobi, Kenya',
+                preferences: {
+                  language: 'en',
+                  notifications: { sms: true, email: true, whatsapp: false, push: true },
+                  theme: 'light'
+                }
+              })
+              .select('*')
+              .single()
+
+            if (profileError) throw profileError
+            return profile
+          }
+        } catch (listErr) {
+          console.warn('   ⚠️ admin.listUsers failed, falling back to users table lookup:', listErr.message || listErr)
+        }
+
+        // Fallback: try to find a profile row in the users table with that email
+        try {
+          const { data: userRows, error: userRowsErr } = await supabase
+            .from('users')
+            .select('*')
+            .eq('email', email)
+            .limit(1)
+            .single()
+          if (userRowsErr) throw userRowsErr
+          if (userRows) {
+            const existingId = userRows.id
+            // Update auth metadata by id if possible
+            try {
+              const { error: updErr2 } = await supabase.auth.admin.updateUserById(existingId, {
+                email_confirm: true,
+                user_metadata: { name },
+                app_metadata: { role, school_id: schoolId }
+              })
+              if (updErr2) console.warn('   ⚠️ updateUserById failed:', updErr2.message)
+            } catch (e) {
+              console.warn('   ⚠️ updateUserById threw:', e.message || e)
+            }
+
+            const { data: profile, error: profileError } = await supabase
+              .from('users')
+              .upsert({
+                id: existingId,
+                email,
+                name,
+                role,
+                school_id: schoolId,
+                is_active: true,
+                phone: '+254700000000',
+                address: 'Nairobi, Kenya',
+                preferences: {
+                  language: 'en',
+                  notifications: { sms: true, email: true, whatsapp: false, push: true },
+                  theme: 'light'
+                }
+              })
+              .select('*')
+              .single()
+
+            if (profileError) throw profileError
+            return profile
+          }
+        } catch (userLookupErr) {
+          console.warn('   ⚠️ users table lookup failed:', userLookupErr.message || userLookupErr)
+        }
+
+        // Couldn't resolve existing user; rethrow original create error
+        throw createErr
+      }
+
+      // Not an 'already exists' error — rethrow
+      throw createErr
+    }
+
+    // Extract user id from the auth response (different SDK versions return
+    // shapes differently) and then insert/update the profile row.
+    const userId = authRes?.user?.id || authRes?.data?.user?.id || authRes?.id || authRes?.user_id || null
+    if (!userId) {
+      throw new Error('Could not determine created user id from Supabase response')
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('users')
+      .upsert({
+        id: userId,
+        email,
+        name,
+        role,
+        school_id: schoolId,
+        is_active: true,
+        phone: '+254700000000',
+        address: 'Nairobi, Kenya',
+        preferences: {
+          language: 'en',
+          notifications: { sms: true, email: true, whatsapp: false, push: true },
+          theme: 'light'
+        }
+      })
+      .select('*')
+      .single()
+
+    if (profileError) throw profileError
+    return profile
+  } catch (err) {
+    console.error('   ❌ Seed error (createAuthUser):', err.message || err)
+    throw err
+  }
 }
 
 async function seed() {
@@ -99,7 +223,7 @@ async function seed() {
   // Vehicles
   const { data: vehicles, error: vehError } = await supabase
     .from('vehicles')
-    .insert([
+    .upsert([
       {
         plate_number: 'KCB 123A',
         make: 'Toyota',
@@ -164,14 +288,14 @@ async function seed() {
         features: ['GPS Tracking', 'Air Conditioning', 'Safety Belts', 'First Aid Kit'],
         school_id: school.id
       }
-    ])
-    .select('*')
+  ], { onConflict: 'plate_number' })
+  .select('*')
   if (vehError) throw vehError
 
   // Routes
   const { data: routes, error: routeError } = await supabase
     .from('routes')
-    .insert([
+    .upsert([
       {
         name: 'Kapsabet Route',
         description: 'Main route covering Kapsabet Road and surrounding areas',
@@ -210,7 +334,7 @@ async function seed() {
         is_active: true,
         school_id: school.id
       }
-    ])
+    ], { onConflict: 'name' })
     .select('*')
   if (routeError) throw routeError
 
@@ -218,7 +342,7 @@ async function seed() {
   const today = new Date().toISOString().slice(0,10)
   const { data: students, error: stuError } = await supabase
     .from('students')
-    .insert([
+    .upsert([
       {
         student_id: 'LAS001',
         name: 'Kevin Korir',
@@ -303,7 +427,7 @@ async function seed() {
         },
         school_id: school.id
       }
-    ])
+    ], { onConflict: 'student_id' })
     .select('*')
   if (stuError) throw stuError
 
@@ -337,7 +461,7 @@ async function seed() {
   if (attError) throw attError
 
   // Payments
-  const { error: payError } = await supabase.from('payments').insert([
+  const { data: payments, error: payError } = await supabase.from('payments').upsert([
     {
       transaction_id: 'TXN001',
       student_id: students[0].id,
@@ -373,7 +497,7 @@ async function seed() {
       due_date: '2024-01-31',
       school_id: school.id
     }
-  ])
+  ], { onConflict: 'transaction_id' })
   if (payError) throw payError
 
   // Live tracking sample
@@ -410,7 +534,7 @@ async function seed() {
   if (trackError) throw trackError
 
   // Notifications
-  const { error: notifError } = await supabase.from('notifications').insert([
+  const { data: notifications, error: notifError } = await supabase.from('notifications').insert([
     {
       title: 'Bus Arrival Notification',
       message: 'Bus KCB 123A is approaching Kapsabet Junction. Please be ready for pickup.',
@@ -441,7 +565,7 @@ async function seed() {
   if (notifError) throw notifError
 
   // Settings
-  const { error: settingsError } = await supabase.from('settings').insert([
+  const { data: settings, error: settingsError } = await supabase.from('settings').insert([
     {
       key: 'transport_fee',
       value: { amount: 5000, currency: 'KES', period: 'monthly' },
@@ -616,14 +740,16 @@ async function seed() {
     }
   }
 
-  // Store analytics data in settings table
-  const { error: analyticsError } = await supabase
+  // Store analytics data in settings table (include required 'category')
+  const { data: analyticsResult, error: analyticsError } = await supabase
     .from('settings')
     .upsert({
       school_id: school.id,
       key: 'analytics_data',
       value: analyticsData,
-      description: 'Comprehensive analytics and performance metrics'
+      category: 'analytics',
+      description: 'Comprehensive analytics and performance metrics',
+      is_public: false
     })
 
   if (analyticsError) throw analyticsError

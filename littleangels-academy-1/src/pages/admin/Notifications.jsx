@@ -32,6 +32,7 @@ import {
   BarChart3,
   PieChart,
   TrendingUp,
+  TrendingDown,
   Shield,
   Zap,
   Volume2,
@@ -687,7 +688,19 @@ const NotificationsDashboard = () => {
             <div className={`inline-flex items-center text-sm mt-1 ${
               trend > 0 ? 'text-green-600' : 'text-red-600'
             }`}>
-              {trend > 0 ? <TrendingUp className="h-4 w-4 mr-1" /> : <TrendingDown className="h-4 w-4 mr-1" />}
+              {trend > 0 ? (
+                <TrendingUp className="h-4 w-4 mr-1" />
+              ) : (
+                // Defensive fallback: if TrendingDown isn't defined yet due to HMR timing,
+                // render a small inline SVG arrow to avoid crashing the whole page.
+                (typeof TrendingDown !== 'undefined') ? (
+                  <TrendingDown className="h-4 w-4 mr-1" />
+                ) : (
+                  <svg className="h-4 w-4 mr-1" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )
+              )}
               {Math.abs(trend)}%
             </div>
           )}

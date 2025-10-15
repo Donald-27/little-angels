@@ -2,13 +2,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { 
-  Bus, 
-  MapPin, 
-  Users, 
-  Clock, 
-  CheckCircle, 
-  XCircle, 
+import {
+  Bus,
+  MapPin,
+  Users,
+  Clock,
+  CheckCircle,
+  XCircle,
   AlertTriangle,
   Play,
   Pause,
@@ -32,23 +32,44 @@ import {
   Thermometer,
   Zap,
   AlertCircle,
+  Plus,
   MessageCircle,
   FileText,
   Map,
   Radio,
   PhoneCall,
-  BatteryCharging
+  BatteryCharging,
+  Search,
+  BarChart3,
+  Trash2
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
+import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Progress } from '../../components/ui/progress';
 import DashboardHeader from '../../components/DashboardHeader';
 import { toast } from 'sonner';
+import LiveTrackingMap from '../../components/LiveTrackingMap';
 
 const TransportDashboard = () => {
   const { user } = useAuth();
+  // helper to log supabase errors with details
+  const logSupabaseError = (context, error) => {
+    if (!error) return;
+    console.error(`[Supabase:${context}]`, error);
+    try {
+      // some errors may include details/hint
+      console.error('message:', error.message);
+      console.error('details:', error.details);
+      console.error('hint:', error.hint);
+    } catch (e) {
+      // ignore
+    }
+  };
   const [vehicles, setVehicles] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [drivers, setDrivers] = useState([]);
@@ -57,7 +78,7 @@ const TransportDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
-  
+
   // Modal states
   const [showAddModal, setShowAddModal] = useState(false);
   const [modalType, setModalType] = useState('vehicle');
@@ -158,7 +179,8 @@ const TransportDashboard = () => {
   useEffect(() => {
     if (user) {
       fetchData();
-      setupRealtimeSubscriptions();
+      const cleanup = setupRealtimeSubscriptions();
+      return cleanup;
     }
   }, [user]);
 
@@ -234,8 +256,10 @@ const TransportDashboard = () => {
       `)
       .eq('school_id', user?.school_id)
       .order('created_at', { ascending: false });
-
-    if (error) throw error;
+    if (error) {
+      logSupabaseError('fetchVehicles', error);
+      return setVehicles([]);
+    }
     setVehicles(data || []);
   };
 
@@ -250,8 +274,10 @@ const TransportDashboard = () => {
       `)
       .eq('school_id', user?.school_id)
       .order('created_at', { ascending: false });
-
-    if (error) throw error;
+    if (error) {
+      logSupabaseError('fetchRoutes', error);
+      return setRoutes([]);
+    }
     setRoutes(data || []);
   };
 
@@ -262,36 +288,101 @@ const TransportDashboard = () => {
       .eq('school_id', user?.school_id)
       .eq('role', 'driver')
       .eq('is_active', true);
-
-    if (error) throw error;
+    if (error) {
+      logSupabaseError('fetchDrivers', error);
+      return setDrivers([]);
+    }
     setDrivers(data || []);
   };
 
   const fetchLiveTracking = async () => {
-    // Simulate live tracking data - in production, this would come from GPS devices
-    const mockTracking = vehicles.map(vehicle => ({
-      id: vehicle.id,
-      plate_number: vehicle.plate_number,
-      latitude: -1.2921 + (Math.random() - 0.5) * 0.01, // Nairobi coordinates
-      longitude: 36.8219 + (Math.random() - 0.5) * 0.01,
-      speed: Math.floor(Math.random() * 80) + 20,
-      heading: Math.floor(Math.random() * 360),
-      status: Math.random() > 0.3 ? 'moving' : 'stopped',
-      last_update: new Date(),
-      battery: Math.floor(Math.random() * 30) + 70,
-      fuel_level: Math.floor(Math.random() * 40) + 60,
-      temperature: Math.floor(Math.random() * 15) + 25,
-      students_onboard: Math.floor(Math.random() * vehicle.capacity)
-    }));
+    try {
+      const { data, error } = await supabase
+        .from('gps_data')
+        .select('*')
+        .eq('school_id', user?.school_id)
+        .order('timestamp', { ascending: false })
+        .limit(200);
 
-    setLiveTracking(mockTracking);
+      if (error) {
+        logSupabaseError('fetchLiveTracking', error);
+        throw error;
+      }
+
+      // Map latest gps row per vehicle
+      const latestByVehicle = {};
+      (data || []).forEach(row => {
+        if (!latestByVehicle[row.vehicle_id] || new Date(row.timestamp) > new Date(latestByVehicle[row.vehicle_id].timestamp)) {
+          latestByVehicle[row.vehicle_id] = row;
+        }
+      });
+
+      const tracking = Object.values(latestByVehicle).map(r => ({
+        id: r.vehicle_id,
+        plate_number: r.vehicle_plate || r.vehicle_id,
+        latitude: r.latitude,
+        longitude: r.longitude,
+        speed: r.speed || 0,
+        heading: r.heading || 0,
+        status: r.status || 'moving',
+        last_update: r.timestamp,
+        battery: r.battery || 80,
+        fuel_level: r.fuel_level || 60,
+        temperature: r.temperature || 25,
+        students_onboard: r.students_on_board?.length || 0
+      }));
+
+      setLiveTracking(tracking);
+    } catch (error) {
+      logSupabaseError('fetchLiveTracking:exception', error);
+      // fallback to mock so UI isn't empty
+      const mockTracking = vehicles.map(vehicle => ({
+        id: vehicle.id,
+        plate_number: vehicle.plate_number,
+        latitude: -1.2921 + (Math.random() - 0.5) * 0.01,
+        longitude: 36.8219 + (Math.random() - 0.5) * 0.01,
+        speed: Math.floor(Math.random() * 80) + 20,
+        heading: Math.floor(Math.random() * 360),
+        status: Math.random() > 0.3 ? 'moving' : 'stopped',
+        last_update: new Date(),
+        battery: Math.floor(Math.random() * 30) + 70,
+        fuel_level: Math.floor(Math.random() * 40) + 60,
+        temperature: Math.floor(Math.random() * 15) + 25,
+        students_onboard: Math.floor(Math.random() * vehicle.capacity)
+      }));
+
+      setLiveTracking(mockTracking);
+    }
+  };
+
+  // Simple map editor to pick stops by clicking on the map
+  const RouteMapEditor = ({ stops, setStops }) => {
+    const map = useMapEvents({
+      click(e) {
+        const latlng = e.latlng;
+        setStops(prev => [...prev, [latlng.lat, latlng.lng]]);
+      }
+    });
+
+    return (
+      <>
+        {stops.length > 0 && (
+          <Polyline positions={stops} color="blue" />
+        )}
+        {stops.map((s, i) => (
+          <Marker key={i} position={[s[0], s[1]]}>
+            <Popup>Stop {i + 1}</Popup>
+          </Marker>
+        ))}
+      </>
+    );
   };
 
   const fetchStats = async () => {
     const totalVehicles = vehicles.length;
     const activeVehicles = vehicles.filter(v => v.status === 'active').length;
     const activeRoutes = routes.filter(r => r.is_active).length;
-    
+
     // Calculate maintenance due (next service within 7 days)
     const maintenanceDue = vehicles.filter(v => {
       if (!v.maintenance_info?.nextService) return false;
@@ -334,7 +425,11 @@ const TransportDashboard = () => {
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        logSupabaseError('handleAddVehicle', error);
+        toast.error('Failed to add vehicle');
+        return;
+      }
 
       toast.success('Vehicle added successfully!');
       setShowAddModal(false);
@@ -374,7 +469,11 @@ const TransportDashboard = () => {
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        logSupabaseError('handleAddRoute', error);
+        toast.error('Failed to add route');
+        return;
+      }
 
       toast.success('Route added successfully!');
       setShowAddModal(false);
@@ -412,7 +511,11 @@ const TransportDashboard = () => {
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        logSupabaseError('scheduleMaintenance', error);
+        toast.error('Failed to schedule maintenance');
+        return;
+      }
 
       toast.success('Maintenance scheduled successfully!');
       setShowMaintenanceModal(false);
@@ -435,14 +538,18 @@ const TransportDashboard = () => {
 
   const handleDeleteVehicle = async (vehicleId) => {
     if (!confirm('Are you sure you want to delete this vehicle?')) return;
-    
+
     try {
       const { error } = await supabase
         .from('vehicles')
         .delete()
         .eq('id', vehicleId);
 
-      if (error) throw error;
+      if (error) {
+        logSupabaseError('handleDeleteVehicle', error);
+        toast.error('Failed to delete vehicle');
+        return;
+      }
 
       toast.success('Vehicle deleted successfully!');
       fetchVehicles();
@@ -455,14 +562,18 @@ const TransportDashboard = () => {
 
   const handleDeleteRoute = async (routeId) => {
     if (!confirm('Are you sure you want to delete this route?')) return;
-    
+
     try {
       const { error } = await supabase
         .from('routes')
         .delete()
         .eq('id', routeId);
 
-      if (error) throw error;
+      if (error) {
+        logSupabaseError('handleDeleteRoute', error);
+        toast.error('Failed to delete route');
+        return;
+      }
 
       toast.success('Route deleted successfully!');
       fetchRoutes();
@@ -499,27 +610,27 @@ const TransportDashboard = () => {
 
   const filteredVehicles = vehicles.filter(vehicle => {
     const matchesSearch = vehicle.plate_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         vehicle.make.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         vehicle.model.toLowerCase().includes(searchTerm.toLowerCase());
+      vehicle.make.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      vehicle.model.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || vehicle.status === filterStatus;
-    
+
     return matchesSearch && matchesStatus;
   });
 
   const filteredRoutes = routes.filter(route => {
     const matchesSearch = route.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         route.description?.toLowerCase().includes(searchTerm.toLowerCase());
+      route.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || (filterStatus === 'active' && route.is_active) || (filterStatus === 'inactive' && !route.is_active);
-    
+
     return matchesSearch && matchesStatus;
   });
 
   const StatCard = ({ title, value, icon: Icon, color = "blue", subtitle, trend }) => (
-    <Card className="p-6 hover:shadow-lg transition-all duration-200 border-0 shadow-md" 
-          style={{
-            background: `linear-gradient(135deg, ${color === 'blue' ? '#dbeafe' : color === 'green' ? '#dcfce7' : color === 'purple' ? '#f3e8ff' : '#fef3c7'}, white)`,
-            border: `2px solid ${color === 'blue' ? '#bfdbfe' : color === 'green' ? '#bbf7d0' : color === 'purple' ? '#e9d5ff' : '#fde68a'}`
-          }}>
+    <Card className="p-6 hover:shadow-lg transition-all duration-200 border-0 shadow-md"
+      style={{
+        background: `linear-gradient(135deg, ${color === 'blue' ? '#dbeafe' : color === 'green' ? '#dcfce7' : color === 'purple' ? '#f3e8ff' : '#fef3c7'}, white)`,
+        border: `2px solid ${color === 'blue' ? '#bfdbfe' : color === 'green' ? '#bbf7d0' : color === 'purple' ? '#e9d5ff' : '#fde68a'}`
+      }}>
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-gray-600 mb-1">{title}</p>
@@ -534,18 +645,16 @@ const TransportDashboard = () => {
             </div>
           )}
         </div>
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-          color === 'blue' ? 'bg-blue-100' :
-          color === 'green' ? 'bg-green-100' :
-          color === 'purple' ? 'bg-purple-100' :
-          color === 'red' ? 'bg-red-100' : 'bg-yellow-100'
-        }`}>
-          <Icon className={`h-6 w-6 ${
-            color === 'blue' ? 'text-blue-600' :
-            color === 'green' ? 'text-green-600' :
-            color === 'purple' ? 'text-purple-600' :
-            color === 'red' ? 'text-red-600' : 'text-yellow-600'
-          }`} />
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${color === 'blue' ? 'bg-blue-100' :
+            color === 'green' ? 'bg-green-100' :
+              color === 'purple' ? 'bg-purple-100' :
+                color === 'red' ? 'bg-red-100' : 'bg-yellow-100'
+          }`}>
+          <Icon className={`h-6 w-6 ${color === 'blue' ? 'text-blue-600' :
+              color === 'green' ? 'text-green-600' :
+                color === 'purple' ? 'text-purple-600' :
+                  color === 'red' ? 'text-red-600' : 'text-yellow-600'
+            }`} />
         </div>
       </div>
     </Card>
@@ -564,14 +673,13 @@ const TransportDashboard = () => {
   const VehicleStatusIndicator = ({ vehicle }) => {
     const StatusIcon = getStatusIcon(vehicle.status);
     const color = getStatusColor(vehicle.status);
-    
+
     return (
-      <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-        color === 'green' ? 'bg-green-100 text-green-800' :
-        color === 'blue' ? 'bg-blue-100 text-blue-800' :
-        color === 'yellow' ? 'bg-yellow-100 text-yellow-800' :
-        color === 'red' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'
-      }`}>
+      <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${color === 'green' ? 'bg-green-100 text-green-800' :
+          color === 'blue' ? 'bg-blue-100 text-blue-800' :
+            color === 'yellow' ? 'bg-yellow-100 text-yellow-800' :
+              color === 'red' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'
+        }`}>
         <StatusIcon className="h-3 w-3 mr-1" />
         {vehicle.status.replace('_', ' ')}
       </div>
@@ -579,12 +687,12 @@ const TransportDashboard = () => {
   };
 
   const MaintenanceDueIndicator = ({ vehicle }) => {
-    const maintenance = typeof vehicle.maintenance_info === 'string' ? 
+    const maintenance = typeof vehicle.maintenance_info === 'string' ?
       JSON.parse(vehicle.maintenance_info) : (vehicle.maintenance_info || {});
     const nextService = new Date(maintenance.nextService);
     const today = new Date();
     const daysUntilDue = Math.ceil((nextService - today) / (1000 * 60 * 60 * 24));
-    
+
     if (daysUntilDue <= 0) {
       return (
         <Badge variant="destructive" className="flex items-center">
@@ -605,7 +713,7 @@ const TransportDashboard = () => {
         </Badge>
       );
     }
-    
+
     return (
       <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
         Up to date
@@ -661,6 +769,12 @@ const TransportDashboard = () => {
                   Add Route
                 </Button>
               </div>
+              {/* Debug panel for user info */}
+              <div className="ml-4 hidden md:flex flex-col text-right">
+                <div className="text-xs text-gray-500">Debug</div>
+                <div className="text-sm font-mono text-gray-700">user.id: {user?.id || '—'}</div>
+                <div className="text-sm font-mono text-gray-700">school_id: {user?.school_id || '—'}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -670,31 +784,31 @@ const TransportDashboard = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard 
-            title="Total Vehicles" 
-            value={stats.totalVehicles} 
-            icon={Bus} 
+          <StatCard
+            title="Total Vehicles"
+            value={stats.totalVehicles}
+            icon={Bus}
             color="blue"
             subtitle="All registered vehicles"
           />
-          <StatCard 
-            title="Active Vehicles" 
-            value={stats.activeVehicles} 
-            icon={CheckCircle} 
+          <StatCard
+            title="Active Vehicles"
+            value={stats.activeVehicles}
+            icon={CheckCircle}
             color="green"
             subtitle="Currently operational"
           />
-          <StatCard 
-            title="Active Routes" 
-            value={stats.activeRoutes} 
-            icon={Route} 
+          <StatCard
+            title="Active Routes"
+            value={stats.activeRoutes}
+            icon={Route}
             color="purple"
             subtitle="Currently running"
           />
-          <StatCard 
-            title="Maintenance Due" 
-            value={stats.maintenanceDue} 
-            icon={Wrench} 
+          <StatCard
+            title="Maintenance Due"
+            value={stats.maintenanceDue}
+            icon={Wrench}
             color="yellow"
             subtitle="Requires attention"
           />
@@ -702,8 +816,8 @@ const TransportDashboard = () => {
 
         {/* Additional Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300" 
-                style={{background: 'linear-gradient(135deg, #e0f2fe, white)'}}>
+          <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300"
+            style={{ background: 'linear-gradient(135deg, #e0f2fe, white)' }}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -716,7 +830,7 @@ const TransportDashboard = () => {
             </CardContent>
           </Card>
           <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300"
-                style={{background: 'linear-gradient(135deg, #dcfce7, white)'}}>
+            style={{ background: 'linear-gradient(135deg, #dcfce7, white)' }}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -729,7 +843,7 @@ const TransportDashboard = () => {
             </CardContent>
           </Card>
           <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300"
-                style={{background: 'linear-gradient(135deg, #f3e8ff, white)'}}>
+            style={{ background: 'linear-gradient(135deg, #f3e8ff, white)' }}>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -808,7 +922,7 @@ const TransportDashboard = () => {
                 <CardContent>
                   <div className="space-y-4">
                     {vehicles.filter(v => {
-                      const maintenance = typeof v.maintenance_info === 'string' ? 
+                      const maintenance = typeof v.maintenance_info === 'string' ?
                         JSON.parse(v.maintenance_info) : v.maintenance_info;
                       const nextService = new Date(maintenance.nextService);
                       const today = new Date();
@@ -874,6 +988,11 @@ const TransportDashboard = () => {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Live Tracking Map Overview */}
+            <div className="mt-4 px-2 lg:px-0">
+              <LiveTrackingMap schoolId={user?.school_id} height={380} currentUser={user} />
+            </div>
           </TabsContent>
 
           {/* Vehicles Tab */}
@@ -917,13 +1036,13 @@ const TransportDashboard = () => {
             {/* Vehicles Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredVehicles.map((vehicle) => {
-                const maintenanceInfo = typeof vehicle.maintenance_info === 'string' ? 
+                const maintenanceInfo = typeof vehicle.maintenance_info === 'string' ?
                   JSON.parse(vehicle.maintenance_info) : (vehicle.maintenance_info || {});
-                const specifications = typeof vehicle.specifications === 'string' ? 
+                const specifications = typeof vehicle.specifications === 'string' ?
                   JSON.parse(vehicle.specifications) : (vehicle.specifications || {});
-                const features = typeof vehicle.features === 'string' ? 
+                const features = typeof vehicle.features === 'string' ?
                   JSON.parse(vehicle.features) : (vehicle.features || []);
-                
+
                 return (
                   <Card key={vehicle.id} className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
                     <CardHeader className="pb-4">
@@ -952,9 +1071,9 @@ const TransportDashboard = () => {
                           <p className="text-gray-600">{maintenanceInfo.mileage?.toLocaleString()} km</p>
                         </div>
                       </div>
-                      
+
                       <MaintenanceDueIndicator vehicle={vehicle} />
-                      
+
                       <div className="flex items-center justify-between pt-4 border-t border-gray-200">
                         <div className="flex space-x-2">
                           <Button
@@ -964,6 +1083,14 @@ const TransportDashboard = () => {
                             className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition-all duration-200"
                           >
                             <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => { setVehicleForm(prev => ({...prev, vehicle_id: vehicle.id})); setModalType('assign-route'); setShowAddModal(true); }}
+                            className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 transition-all duration-200"
+                          >
+                            Assign Route
                           </Button>
                           <Button
                             variant="ghost"
@@ -1007,7 +1134,7 @@ const TransportDashboard = () => {
               {filteredRoutes.map((route) => {
                 const stops = typeof route.stops === 'string' ? JSON.parse(route.stops) : route.stops;
                 const schedule = typeof route.schedule === 'string' ? JSON.parse(route.schedule) : route.schedule;
-                
+
                 return (
                   <Card key={route.id} className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
                     <CardHeader className="pb-4">
@@ -1038,12 +1165,12 @@ const TransportDashboard = () => {
                           <p className="text-gray-600">{route.fuel_consumption} L</p>
                         </div>
                       </div>
-                      
+
                       <div className="flex items-center justify-between pt-4 border-t border-gray-200">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => {/* View route details */}}
+                          onClick={() => {/* View route details */ }}
                           className="transition-all duration-200 hover:scale-105"
                         >
                           <Map className="h-4 w-4 mr-2" />
@@ -1091,7 +1218,7 @@ const TransportDashboard = () => {
                       </Button>
                     </div>
                   </div>
-                  
+
                   {/* Tracking List */}
                   <div className="space-y-4">
                     <h3 className="font-semibold text-gray-900">Active Vehicles</h3>
@@ -1111,7 +1238,7 @@ const TransportDashboard = () => {
                             {tracking.speed} km/h
                           </Badge>
                         </div>
-                        
+
                         <div className="grid grid-cols-2 gap-4 text-sm mb-3">
                           <div className="flex items-center">
                             <Battery className="h-4 w-4 text-green-600 mr-2" />
@@ -1130,7 +1257,7 @@ const TransportDashboard = () => {
                             <span>{tracking.students_onboard} students</span>
                           </div>
                         </div>
-                        
+
                         <div className="flex space-x-2">
                           <Button
                             size="sm"
@@ -1179,17 +1306,17 @@ const TransportDashboard = () => {
               <CardContent>
                 <div className="space-y-4">
                   {vehicles.filter(v => {
-                    const maintenance = typeof v.maintenance_info === 'string' ? 
+                    const maintenance = typeof v.maintenance_info === 'string' ?
                       JSON.parse(v.maintenance_info) : v.maintenance_info;
                     const nextService = new Date(maintenance.nextService);
                     return nextService <= new Date(new Date().setDate(new Date().getDate() + 30));
                   }).map(vehicle => {
-                    const maintenance = typeof vehicle.maintenance_info === 'string' ? 
+                    const maintenance = typeof vehicle.maintenance_info === 'string' ?
                       JSON.parse(vehicle.maintenance_info) : (vehicle.maintenance_info || {});
                     const nextService = new Date(maintenance.nextService);
                     const today = new Date();
                     const daysUntilDue = Math.ceil((nextService - today) / (1000 * 60 * 60 * 24));
-                    
+
                     return (
                       <div key={vehicle.id} className="flex items-center justify-between p-4 bg-white rounded-lg border border-gray-200 hover:shadow-md transition-all duration-200">
                         <div className="flex items-center space-x-4">
@@ -1205,10 +1332,9 @@ const TransportDashboard = () => {
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className={`text-sm font-medium ${
-                            daysUntilDue <= 0 ? 'text-red-600' :
-                            daysUntilDue <= 7 ? 'text-orange-600' : 'text-green-600'
-                          }`}>
+                          <div className={`text-sm font-medium ${daysUntilDue <= 0 ? 'text-red-600' :
+                              daysUntilDue <= 7 ? 'text-orange-600' : 'text-green-600'
+                            }`}>
                             {daysUntilDue <= 0 ? 'OVERDUE' : `${daysUntilDue} days`}
                           </div>
                           <Button
@@ -1231,7 +1357,7 @@ const TransportDashboard = () => {
       </div>
 
       {/* Add Vehicle Modal */}
-      {showAddModal && modalType === 'vehicle' && (
+  {showAddModal && modalType === 'vehicle' && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between mb-6">
@@ -1245,7 +1371,7 @@ const TransportDashboard = () => {
                 <XCircle className="h-5 w-5" />
               </Button>
             </div>
-            
+
             <form onSubmit={handleAddVehicle} className="space-y-6">
               {/* Form content remains the same as before */}
               <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
@@ -1257,8 +1383,8 @@ const TransportDashboard = () => {
                 >
                   Cancel
                 </Button>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   className="bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/25 transition-all duration-200 hover:scale-105"
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -1269,6 +1395,127 @@ const TransportDashboard = () => {
           </div>
         </div>
       )}
+
+      {/* Assign Route Modal (re-using showAddModal + modalType === 'assign-route') */}
+      {showAddModal && modalType === 'assign-route' && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-gray-900">Assign Route to Vehicle</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAddModal(false)}
+                className="h-8 w-8 p-0 hover:bg-gray-100 transition-colors duration-200"
+              >
+                <XCircle className="h-5 w-5" />
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Select Route</label>
+                <select className="w-full px-3 py-2 border rounded-lg" value={vehicleForm.route_id || ''} onChange={(e) => setVehicleForm(prev => ({...prev, route_id: e.target.value}))}>
+                  <option value="">-- Select a route --</option>
+                  {routes.map(r => (
+                    <option key={r.id} value={r.id}>{r.name} ({r.distance} km)</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                <Button onClick={() => setShowAddModal(false)} variant="outline">Cancel</Button>
+                <Button onClick={async () => {
+                  try {
+                    const vehicleId = vehicleForm.vehicle_id;
+                    const routeId = vehicleForm.route_id;
+                    if (!vehicleId || !routeId) { toast.error('Please pick a route'); return; }
+
+                    // update route to attach vehicle
+                    const { error } = await supabase.from('routes').update({ vehicle_id: vehicleId, updated_at: new Date().toISOString() }).eq('id', routeId);
+                    if (error) throw error;
+
+                    // also update vehicle to reference route if schema uses vehicle.route_id
+                    await supabase.from('vehicles').update({ route_id: routeId, updated_at: new Date().toISOString() }).eq('id', vehicleId);
+
+                    toast.success('Route assigned to vehicle');
+                    setShowAddModal(false);
+                    fetchVehicles();
+                    fetchRoutes();
+                  } catch (err) {
+                    console.error('Assign route error', err);
+                    toast.error('Failed to assign route');
+                  }
+                }} className="bg-indigo-600 hover:bg-indigo-700">Assign</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+          {/* Add Route Modal */}
+          {showAddModal && modalType === 'route' && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold text-gray-900">Add New Route</h2>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAddModal(false)}
+                    className="h-8 w-8 p-0 hover:bg-gray-100 transition-colors duration-200"
+                  >
+                    <XCircle className="h-5 w-5" />
+                  </Button>
+                </div>
+
+                <form onSubmit={handleAddRoute} className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Route Name</label>
+                      <input value={routeForm.name} onChange={(e) => setRouteForm({...routeForm, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Estimated Duration (min)</label>
+                      <input type="number" value={routeForm.estimated_duration} onChange={(e) => setRouteForm({...routeForm, estimated_duration: Number(e.target.value)})} className="w-full px-3 py-2 border rounded-lg" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Draw stops on the map (click to add)</label>
+                    <div className="h-80 rounded-lg overflow-hidden">
+                      <MapContainer center={[-1.2921, 36.8219]} zoom={13} className="h-full w-full">
+                        <TileLayer
+                          attribution='&copy; OpenStreetMap contributors'
+                          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        />
+                        <RouteMapEditor stops={routeForm.stops} setStops={(stops) => setRouteForm({...routeForm, stops})} />
+                      </MapContainer>
+                    </div>
+                    <p className="text-sm text-gray-500 mt-2">Stops: {routeForm.stops?.length || 0}</p>
+                  </div>
+
+                  <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowAddModal(false)}
+                      className="border-gray-300 hover:bg-gray-50 transition-all duration-200"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      className="bg-green-600 hover:bg-green-700 shadow-lg shadow-green-500/25 transition-all duration-200 hover:scale-105"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Route
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
       {/* Live Tracking Modal */}
       {showTrackingModal && trackingVehicle && (
@@ -1287,7 +1534,7 @@ const TransportDashboard = () => {
                 <XCircle className="h-5 w-5" />
               </Button>
             </div>
-            
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Vehicle Information */}
               <div className="space-y-6">
@@ -1300,7 +1547,7 @@ const TransportDashboard = () => {
                         <p className="text-sm text-gray-600">Live Tracking Active</p>
                       </div>
                     </div>
-                    
+
                     <div className="space-y-3">
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-600">Status</span>
@@ -1338,28 +1585,28 @@ const TransportDashboard = () => {
                         <span className="text-sm font-medium">Battery</span>
                       </div>
                       <div className="w-24 bg-gray-200 rounded-full h-2">
-                        <div 
-                          className="bg-green-500 h-2 rounded-full transition-all duration-500" 
+                        <div
+                          className="bg-green-500 h-2 rounded-full transition-all duration-500"
                           style={{ width: `${trackingVehicle.battery}%` }}
                         ></div>
                       </div>
                       <span className="text-sm font-medium w-10 text-right">{trackingVehicle.battery}%</span>
                     </div>
-                    
+
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
                         <Fuel className="h-5 w-5 text-orange-600 mr-3" />
                         <span className="text-sm font-medium">Fuel</span>
                       </div>
                       <div className="w-24 bg-gray-200 rounded-full h-2">
-                        <div 
-                          className="bg-orange-500 h-2 rounded-full transition-all duration-500" 
+                        <div
+                          className="bg-orange-500 h-2 rounded-full transition-all duration-500"
                           style={{ width: `${trackingVehicle.fuel_level}%` }}
                         ></div>
                       </div>
                       <span className="text-sm font-medium w-10 text-right">{trackingVehicle.fuel_level}%</span>
                     </div>
-                    
+
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
                         <Thermometer className="h-5 w-5 text-red-600 mr-3" />
@@ -1367,7 +1614,7 @@ const TransportDashboard = () => {
                       </div>
                       <span className="text-sm font-medium">{trackingVehicle.temperature}°C</span>
                     </div>
-                    
+
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
                         <Users className="h-5 w-5 text-purple-600 mr-3" />
@@ -1422,7 +1669,7 @@ const TransportDashboard = () => {
                       </Button>
                       <Button
                         variant="outline"
-                        onClick={() => {/* Contact driver */}}
+                        onClick={() => {/* Contact driver */ }}
                         className="transition-all duration-200 hover:scale-105"
                       >
                         <PhoneCall className="h-4 w-4 mr-2" />
@@ -1430,7 +1677,7 @@ const TransportDashboard = () => {
                       </Button>
                       <Button
                         variant="outline"
-                        onClick={() => {/* Emergency */}}
+                        onClick={() => {/* Emergency */ }}
                         className="bg-red-600 hover:bg-red-700 text-white transition-all duration-200 hover:scale-105"
                       >
                         <AlertCircle className="h-4 w-4 mr-2" />

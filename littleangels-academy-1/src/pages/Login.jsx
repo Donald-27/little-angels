@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import PasswordReset from '../components/PasswordReset';
-import { 
-  Eye, 
-  EyeOff, 
-  Mail, 
-  Lock, 
-  School, 
-  Users, 
-  Bus, 
-  Shield, 
+import {
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  School,
+  Users,
+  Bus,
+  Shield,
   Heart,
   ArrowRight,
   Sparkles,
@@ -43,8 +44,26 @@ const LoginPage = () => {
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [activeFeature, setActiveFeature] = useState(0);
   const [particles, setParticles] = useState([]);
-  const { signIn } = useAuth();
+  const { signIn, user } = useAuth();
   const navigate = useNavigate();
+  const [schoolSettings, setSchoolSettings] = useState({ motto: '', primary_color: '#6366f1', secondary_color: '#ec4899' });
+  const [editingMotto, setEditingMotto] = useState(false);
+  const [mottoDraft, setMottoDraft] = useState('');
+
+  useEffect(() => {
+    // Fetch school settings if user available
+    const fetchSettings = async () => {
+      try {
+        if (!user?.school_id) return;
+        const { data, error } = await supabase.from('school_settings').select('*').eq('school_id', user.school_id).single();
+        if (error) return;
+        setSchoolSettings(data || {});
+      } catch (e) {
+        console.error('Could not load school settings', e);
+      }
+    };
+    fetchSettings();
+  }, [user]);
 
   // Particle animation for background
   useEffect(() => {
@@ -83,7 +102,7 @@ const LoginPage = () => {
     try {
       setLoading(true);
       const { data, error } = await signIn(email, password);
-      
+
       if (error) {
         toast.error(error.message || 'Login failed');
         return;
@@ -110,40 +129,40 @@ const LoginPage = () => {
   };
 
   const demoCredentials = [
-    { 
-      role: 'admin', 
-      email: 'admin@littleangels.com', 
-      password: 'admin123', 
+    {
+      role: 'admin',
+      email: 'admin@littleangels.com',
+      password: 'admin123',
       name: 'Dr. Margaret Wanjiru',
       description: 'Headteacher - Full system access',
       permissions: ['All Features', 'User Management', 'Analytics'],
       color: 'from-red-500 to-orange-500',
       icon: Shield
     },
-    { 
-      role: 'accounts', 
-      email: 'accounts1@littleangels.com', 
-      password: 'accounts123', 
+    {
+      role: 'accounts',
+      email: 'accounts1@littleangels.com',
+      password: 'accounts123',
       name: 'John Kamau',
       description: 'Finance & Accounting Management',
       permissions: ['Payments', 'Billing', 'Financial Reports'],
       color: 'from-blue-500 to-cyan-500',
       icon: Users
     },
-    { 
-      role: 'parent', 
-      email: 'parent1@littleangels.com', 
-      password: 'parent123', 
+    {
+      role: 'parent',
+      email: 'parent1@littleangels.com',
+      password: 'parent123',
       name: 'Mr. Maina',
       description: 'Real-time child tracking and communication',
       permissions: ['Live Tracking', 'Notifications', 'Messages'],
       color: 'from-green-500 to-emerald-500',
       icon: Heart
     },
-    { 
-      role: 'driver', 
-      email: 'driver1@littleangels.com', 
-      password: 'driver123', 
+    {
+      role: 'driver',
+      email: 'driver1@littleangels.com',
+      password: 'driver123',
       name: 'James Kiprop',
       description: 'Route navigation and student transport',
       permissions: ['GPS Navigation', 'Student Roster', 'Route Planning'],
@@ -179,21 +198,171 @@ const LoginPage = () => {
     }
   ];
 
-  const systemStats = [
-    { label: 'Active Students', value: '547', change: '+12%' },
-    { label: 'Vehicles Online', value: '23', change: '+2' },
-    { label: 'Routes Active', value: '18', change: '100%' },
-    { label: 'Response Time', value: '<2s', change: '-0.3s' }
-  ];
+  const [systemStats, setSystemStats] = useState([
+    { label: 'Active Students', value: '—', change: '' },
+    { label: 'Vehicles Online', value: '—', change: '' },
+    { label: 'Routes Active', value: '—', change: '' },
+    { label: 'Response Time', value: '—', change: '' }
+  ]);
+
+  // Helper to display rounded, user-friendly KPI labels (e.g. 120 -> "100+")
+  const formatRounded = (raw) => {
+    if (raw === null || raw === undefined) return '—';
+    // keep strings such as 'N/A' or '5s' untouched
+    if (typeof raw === 'string' && isNaN(Number(raw))) return raw;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return String(raw);
+    if (n >= 1000) return `${Math.floor(n / 1000)}k+`;
+    if (n >= 100) return `${Math.floor(n / 100)}+`;
+    if (n >= 10) return `${Math.floor(n / 10) * 10}+`;
+    return String(n);
+  };
+
+  // Fetch live system metrics from Supabase
+  useEffect(() => {
+    let mounted = true;
+
+    const fetchSystemStats = async () => {
+      if (!isSupabaseConfigured()) {
+        console.warn('Supabase not configured - skipping live stats');
+        return;
+      }
+
+      try {
+        const today = new Date();
+        const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const todayISO = today.toISOString().split('T')[0];
+        const yesterdayISO = yesterday.toISOString().split('T')[0];
+
+        // Active Students: present today vs yesterday
+        const [{ count: presentTodayCount }, { count: presentYesterdayCount }] = await Promise.all([
+          supabase.from('attendance').select('id', { count: 'exact', head: true }).eq('date', todayISO).eq('status', 'present'),
+          supabase.from('attendance').select('id', { count: 'exact', head: true }).eq('date', yesterdayISO).eq('status', 'present')
+        ]);
+
+        const activeStudents = presentTodayCount || 0;
+        const prevStudents = presentYesterdayCount || 0;
+        const studentChange = prevStudents > 0 ? `${Math.round(((activeStudents - prevStudents) / prevStudents) * 100)}%` : prevStudents === 0 && activeStudents > 0 ? '+100%' : '0%';
+
+        // Vehicles Online: compute by counting distinct vehicle_id's in `live_tracking`
+        const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+        const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+
+        // helper to query live_tracking and count unique vehicle_ids for a time window
+        const countUniqueVehicles = async (gteTime, ltTime) => {
+          try {
+            let q = supabase.from('live_tracking').select('vehicle_id, timestamp');
+            // if we have a school context, filter to that school
+            if (user?.school_id) q = q.eq('school_id', user.school_id);
+            if (gteTime) q = q.gte('timestamp', gteTime);
+            if (ltTime) q = q.lt('timestamp', ltTime);
+            const { data, error } = await q;
+            if (error) {
+              console.warn('live_tracking query error:', error.message || error);
+              return 0;
+            }
+            const ids = new Set((data || []).map(d => d.vehicle_id).filter(Boolean));
+            return ids.size;
+          } catch (e) {
+            console.error('Error counting unique vehicles:', e);
+            return 0;
+          }
+        };
+
+        const onlineVehicles = await countUniqueVehicles(fifteenMinutesAgo, null);
+        const prevOnlineVehicles = await countUniqueVehicles(thirtyMinutesAgo, fifteenMinutesAgo);
+        const vehiclesChange = prevOnlineVehicles > 0 ? `${onlineVehicles - prevOnlineVehicles >= 0 ? '+' : ''}${onlineVehicles - prevOnlineVehicles}` : prevOnlineVehicles === 0 && onlineVehicles > 0 ? `+${onlineVehicles}` : '0';
+
+        // Routes Active
+        const { count: activeRoutesCount } = await supabase
+          .from('routes')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true);
+
+        const routesActive = activeRoutesCount || 0;
+
+        // Response Time: average response_time (in ms) from messages table over last 30 days, convert to seconds
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: messages } = await supabase
+          .from('messages')
+          .select('response_time, created_at')
+          .gte('created_at', thirtyDaysAgo)
+          .is('response_time', null);
+
+        // Note: some seeds may not populate response_time; try notifications as fallback
+        let avgResponseSec = null;
+        if (messages && messages.length > 0) {
+          const valid = messages.filter(m => m.response_time != null);
+          if (valid.length > 0) {
+            const avgMs = valid.reduce((s, m) => s + (m.response_time || 0), 0) / valid.length;
+            avgResponseSec = Math.round(avgMs / 1000 * 10) / 10; // 1 decimal
+          }
+        }
+
+        if (avgResponseSec === null) {
+          // Try notifications table
+          const { data: notifs } = await supabase
+            .from('notifications')
+            .select('response_time, created_at')
+            .gte('created_at', thirtyDaysAgo);
+
+          if (notifs && notifs.length > 0) {
+            const validN = notifs.filter(n => n.response_time != null);
+            if (validN.length > 0) {
+              const avgMsN = validN.reduce((s, n) => s + (n.response_time || 0), 0) / validN.length;
+              avgResponseSec = Math.round(avgMsN / 1000 * 10) / 10;
+            }
+          }
+        }
+
+        const responseDisplay = avgResponseSec != null ? `${avgResponseSec}s` : 'N/A';
+
+        if (!mounted) return;
+
+        setSystemStats([
+          { label: 'Active Students', value: String(activeStudents), change: studentChange },
+          { label: 'Vehicles Online', value: String(onlineVehicles), change: vehiclesChange },
+          { label: 'Routes Active', value: String(routesActive), change: '' },
+          { label: 'Response Time', value: responseDisplay, change: '' }
+        ]);
+      } catch (error) {
+        console.error('Error fetching system stats:', error);
+      }
+    };
+
+    fetchSystemStats();
+    const interval = setInterval(fetchSystemStats, 30 * 1000); // refresh every 30s
+
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   const handleDemoLogin = async (credential) => {
-    setEmail(credential.email);
-    setPassword(credential.password);
-    
-    // Auto-submit after a brief delay
-    setTimeout(() => {
-      document.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    }, 500);
+    try {
+      setEmail(credential.email);
+      setPassword(credential.password);
+      setLoading(true);
+
+      // Directly call signIn rather than dispatching DOM events.
+      const { data, error } = await signIn(credential.email, credential.password);
+      if (error) {
+        toast.error(error.message || 'Demo login failed');
+        return;
+      }
+
+      if (data?.user) {
+        toast.success('Welcome back! 389');
+        logLoginAttempt(data.user.id, 'success');
+        navigate(`/${data.user.role}`, { replace: true });
+      }
+    } catch (e) {
+      console.error('Demo login error', e);
+      toast.error('Demo login failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const FeatureCard = ({ feature, isActive }) => (
@@ -250,10 +419,15 @@ const LoginPage = () => {
               </div>
               <div className="brand-text">
                 <h1>Little Angels</h1>
-                <p>Smart Academy</p>
+                <p style={{ color: schoolSettings.primary_color }}>{schoolSettings.motto || 'Smart Academy'}</p>
+                {user?.role === 'admin' && (
+                  <button className="text-xs text-gray-500 underline ml-2" onClick={() => { setMottoDraft(schoolSettings.motto || ''); setEditingMotto(true); }}>
+                    Edit Motto
+                  </button>
+                )}
               </div>
             </div>
-            
+
             <div className="main-headline">
               <h2>
                 Intelligent Transport
@@ -267,9 +441,9 @@ const LoginPage = () => {
           <div className="features-carousel">
             <div className="carousel-container">
               {features.map((feature, index) => (
-                <FeatureCard 
-                  key={index} 
-                  feature={feature} 
+                <FeatureCard
+                  key={index}
+                  feature={feature}
                   isActive={index === activeFeature}
                 />
               ))}
@@ -291,7 +465,7 @@ const LoginPage = () => {
             <div className="stats-grid">
               {systemStats.map((stat, index) => (
                 <div key={index} className="stat-item">
-                  <div className="stat-value">{stat.value}</div>
+                  <div className="stat-value">{formatRounded(stat.value)}</div>
                   <div className="stat-label">{stat.label}</div>
                   <div className="stat-change positive">{stat.change}</div>
                 </div>
@@ -418,7 +592,7 @@ const LoginPage = () => {
                 <span>Quick Access Demo</span>
                 <div className="demo-badge">Test Accounts</div>
               </div>
-              
+
               <div className="demo-grid">
                 {demoCredentials.map((credential, index) => {
                   const IconComponent = credential.icon;
@@ -481,6 +655,38 @@ const LoginPage = () => {
         <span>?</span>
         <div className="help-tooltip">Need help? Contact support</div>
       </button>
+
+      {/* Motto edit modal (admin) */}
+      {editingMotto && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold mb-2">Edit School Motto & Colors</h3>
+            <div className="space-y-3">
+              <input value={mottoDraft} onChange={(e) => setMottoDraft(e.target.value)} className="w-full p-2 border" />
+              <div className="flex gap-2">
+                <label className="flex items-center gap-2">Primary <input type="color" value={schoolSettings.primary_color} onChange={(e) => setSchoolSettings(prev => ({ ...prev, primary_color: e.target.value }))} /></label>
+                <label className="flex items-center gap-2">Secondary <input type="color" value={schoolSettings.secondary_color} onChange={(e) => setSchoolSettings(prev => ({ ...prev, secondary_color: e.target.value }))} /></label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button className="px-4 py-2 border rounded" onClick={() => setEditingMotto(false)}>Cancel</button>
+                <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={async () => {
+                  try {
+                    const payload = { school_id: user.school_id, motto: mottoDraft, primary_color: schoolSettings.primary_color, secondary_color: schoolSettings.secondary_color, updated_at: new Date().toISOString() };
+                    const { data, error } = await supabase.from('school_settings').upsert(payload).select().single();
+                    if (error) throw error;
+                    setSchoolSettings(data);
+                    setEditingMotto(false);
+                    toast.success('Motto updated');
+                  } catch (e) {
+                    console.error('Failed to save motto', e);
+                    toast.error('Failed to save motto');
+                  }
+                }}>Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

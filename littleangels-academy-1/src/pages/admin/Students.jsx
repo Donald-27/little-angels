@@ -29,6 +29,7 @@ import {
   BarChart3,
   PieChart,
   TrendingUp,
+  TrendingDown,
   Clock,
   UserCheck,
   FileText,
@@ -258,7 +259,10 @@ const StudentsDashboard = () => {
         grade: formData.grade,
         class: formData.class,
         gender: formData.gender,
-        address: formData.address,
+  // address expected as an object from LocationPicker: { coordinates, street, lat, lng, raw }
+  address: formData.address || null,
+  lat: formData.address?.lat ?? null,
+  lng: formData.address?.lng ?? null,
         medical_info: formData.medical_info,
         emergency_contact: formData.emergency_contact,
         parent_name: formData.parent_name,
@@ -371,7 +375,9 @@ const StudentsDashboard = () => {
         grade: formData.grade,
         class: formData.class,
         gender: formData.gender,
-        address: formData.address,
+  address: formData.address || null,
+  lat: formData.address?.lat ?? null,
+  lng: formData.address?.lng ?? null,
         medical_info: formData.medical_info,
         emergency_contact: formData.emergency_contact,
         parent_name: formData.parent_name,
@@ -657,7 +663,17 @@ const StudentsDashboard = () => {
             <div className={`inline-flex items-center text-sm mt-1 ${
               trend > 0 ? 'text-green-600' : 'text-red-600'
             }`}>
-              {trend > 0 ? <TrendingUp className="h-4 w-4 mr-1" /> : <TrendingDown className="h-4 w-4 mr-1" />}
+              {trend > 0 ? (
+                <TrendingUp className="h-4 w-4 mr-1" />
+              ) : (
+                (typeof TrendingDown !== 'undefined') ? (
+                  <TrendingDown className="h-4 w-4 mr-1" />
+                ) : (
+                  <svg className="h-4 w-4 mr-1" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )
+              )}
               {Math.abs(trend)}%
             </div>
           )}

@@ -91,6 +91,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import DashboardHeader from '../../components/DashboardHeader';
 import { toast } from 'sonner';
 
+// Safe date formatter to avoid runtime errors when date is null/invalid
+const formatDate = (d) => {
+  try {
+    if (!d) return 'N/A';
+    const date = new Date(d);
+    if (Number.isNaN(date.getTime())) return 'N/A';
+    return date.toLocaleDateString();
+  } catch (e) {
+    return 'N/A';
+  }
+};
+
 const AccountsDashboard = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -1567,7 +1579,7 @@ const AccountsDashboard = () => {
                             </Badge>
                           </td>
                           <td className="p-3 text-sm">
-                            {new Date(payment.paid_date).toLocaleDateString()}
+                            {formatDate(payment.paid_date)}
                           </td>
                           <td className="p-3">
                             <PaymentStatusBadge status={payment.status} />
@@ -1660,7 +1672,7 @@ const AccountsDashboard = () => {
                             KSh {invoice.total_amount.toLocaleString()}
                           </td>
                           <td className="p-3 text-sm">
-                            {new Date(invoice.due_date).toLocaleDateString()}
+                            {formatDate(invoice.due_date)}
                           </td>
                           <td className="p-3">
                             <PaymentStatusBadge status={invoice.status} />

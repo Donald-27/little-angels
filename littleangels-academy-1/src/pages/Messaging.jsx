@@ -230,14 +230,26 @@ const Messaging = () => {
 
   const handleFileUpload = (event) => {
     const files = Array.from(event.target.files);
-    setAttachments(prev => [...prev, ...files.map(file => ({
-      id: Date.now().toString(),
+    const newItems = files.map(file => ({
+      id: Date.now().toString() + Math.random().toString(36).slice(2, 8),
       file,
       type: file.type.startsWith('image/') ? 'image' : 
             file.type.startsWith('video/') ? 'video' : 
             file.type.startsWith('audio/') ? 'audio' : 'document',
       preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null
-    }))]);
+    }));
+
+    setAttachments(prev => [...prev, ...newItems]);
+
+    // Revoke object URLs when unloaded or removed to avoid memory leaks
+    newItems.forEach(item => {
+      if (item.preview) {
+        // schedule revoke after a reasonable time; UI should call revoke when preview is removed
+        setTimeout(() => {
+          try { URL.revokeObjectURL(item.preview); } catch (e) { /* ignore */ }
+        }, 60 * 1000); // revoke after 60s as a safety net
+      }
+    });
   };
 
   const startRecording = () => {
