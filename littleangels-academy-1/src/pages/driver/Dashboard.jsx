@@ -46,7 +46,8 @@ import {
   Timer,
   Cloud,
   Sun,
-  CloudRain
+  CloudRain,
+  QrCode as QrCodeIcon
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -54,6 +55,8 @@ import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Progress } from '../../components/ui/progress';
 import { toast } from 'sonner';
+import QRCodeScanner from '../../components/QRCodeScanner';
+import { qrAttendanceService } from '../../services/qrAttendanceService';
 
 const DriverDashboard = () => {
   // Fallback for studentsData to prevent runtime errors
@@ -95,6 +98,8 @@ const DriverDashboard = () => {
   const [emergencyModal, setEmergencyModal] = useState(false);
   const [attendanceModal, setAttendanceModal] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [showQRScanner, setShowQRScanner] = useState(false);
+  const [qrScanMode, setQrScanMode] = useState('checkin');
 
   // Real-time GPS tracking state
   const [currentLocation, setCurrentLocation] = useState(null);
@@ -400,6 +405,24 @@ const DriverDashboard = () => {
         available: !trip && assignedRoutes.length > 0
       },
       {
+        id: 'qr-checkin',
+        title: 'QR Check-In',
+        description: 'Scan student QR code',
+        icon: QrCodeIcon,
+        color: 'purple',
+        action: () => { setQrScanMode('checkin'); setShowQRScanner(true); },
+        available: true
+      },
+      {
+        id: 'qr-checkout',
+        title: 'QR Check-Out',
+        description: 'Scan for drop-off',
+        icon: QrCodeIcon,
+        color: 'cyan',
+        action: () => { setQrScanMode('checkout'); setShowQRScanner(true); },
+        available: true
+      },
+      {
         id: 'mark-attendance',
         title: 'Mark Attendance',
         description: 'Record student presence',
@@ -649,6 +672,35 @@ const DriverDashboard = () => {
     } catch (error) {
       console.error('Error marking attendance:', error);
       toast.error('Failed to mark attendance');
+    }
+  };
+
+  // QR Code Attendance Handler
+  const handleQRScan = async (qrData, mode) => {
+    try {
+      const routeId = assignedRoutes[0]?.id;
+      const vehicleId = assignedVehicle?.id;
+      
+      if (!routeId || !vehicleId) {
+        return { success: false, message: 'No active route or vehicle assigned' };
+      }
+
+      const result = await qrAttendanceService.checkInStudent(
+        qrData,
+        routeId,
+        vehicleId,
+        user?.id,
+        mode
+      );
+
+      if (result.success) {
+        fetchData();
+      }
+
+      return result;
+    } catch (error) {
+      console.error('QR scan error:', error);
+      return { success: false, message: 'Failed to process QR code' };
     }
   };
 
@@ -1557,6 +1609,15 @@ const DriverDashboard = () => {
               </div>
             </div>
           </div>
+        )}
+
+        {/* QR Code Scanner Modal */}
+        {showQRScanner && (
+          <QRCodeScanner
+            onScan={handleQRScan}
+            onClose={() => setShowQRScanner(false)}
+            mode={qrScanMode}
+          />
         )}
 
         {/* System Status Footer */}
