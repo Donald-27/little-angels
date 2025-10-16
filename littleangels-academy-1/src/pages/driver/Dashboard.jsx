@@ -57,6 +57,8 @@ import { Progress } from '../../components/ui/progress';
 import { toast } from 'sonner';
 import QRCodeScanner from '../../components/QRCodeScanner';
 import { qrAttendanceService } from '../../services/qrAttendanceService';
+import SOSEmergencyButton from '../../components/SOSEmergencyButton';
+import { safetyMonitoringService } from '../../services/safetyMonitoringService';
 
 const DriverDashboard = () => {
   // Fallback for studentsData to prevent runtime errors
@@ -536,6 +538,16 @@ const DriverDashboard = () => {
       setCurrentTrip(data);
       setTripStatus('heading_out');
 
+      if (assignedVehicle?.id && routeId && user?.id && user?.school_id) {
+        safetyMonitoringService.startSafetyMonitoring(
+          assignedVehicle.id,
+          routeId,
+          user.id,
+          user.school_id
+        );
+        toast.success('Safety monitoring activated');
+      }
+
       // Create initial attendance records
       const attendanceRecords = students
         .filter(student => student.route_id === routeId)
@@ -619,7 +631,9 @@ const DriverDashboard = () => {
 
       setCurrentTrip(null);
       setTripStatus('ready');
-      toast.success('Trip completed successfully');
+      
+      safetyMonitoringService.stopSafetyMonitoring();
+      toast.success('Trip completed successfully. Safety monitoring deactivated.');
       fetchData();
     } catch (error) {
       console.error('Error ending trip:', error);
@@ -1119,6 +1133,17 @@ const DriverDashboard = () => {
                     <h2 className="text-lg font-semibold text-gray-900">Quick Actions</h2>
                     <Zap className="h-5 w-5 text-yellow-500" />
                   </div>
+                  
+                  {/* SOS Emergency Button - Prominent Position */}
+                  <div className="mb-6 p-4 bg-gradient-to-r from-red-50 to-orange-50 rounded-lg border-2 border-red-200">
+                    <SOSEmergencyButton
+                      driverId={user?.id}
+                      vehicleId={assignedVehicle?.id}
+                      routeId={assignedRoutes[0]?.id}
+                      schoolId={user?.school_id}
+                    />
+                  </div>
+
                   <div className="space-y-4">
                     {quickActions.map((action) => (
                       <QuickActionCard
