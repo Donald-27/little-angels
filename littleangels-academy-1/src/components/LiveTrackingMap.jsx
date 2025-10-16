@@ -34,7 +34,7 @@ const LiveTrackingMap = ({ schoolId, height = 380, currentUser = null }) => {
           .limit(500)
 
         // reduce to latest per vehicle
-        const latest = {}
+        const latest = {};
           (gpsRows || []).forEach(r => {
             const vid = r.vehicle_id
             if (!latest[vid] || new Date(r.timestamp) > new Date(latest[vid].timestamp)) latest[vid] = r
@@ -194,8 +194,8 @@ const LiveTrackingMap = ({ schoolId, height = 380, currentUser = null }) => {
                   </div>
                 </Popup>
               </Marker>
-            ) : null
-          ))}
+            )
+          })}
         </MapContainer>
       </div>
     </div>
