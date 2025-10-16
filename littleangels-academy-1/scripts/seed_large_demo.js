@@ -39,21 +39,21 @@ async function createAuthUser(email, password, name, role, schoolId) {
             if (existing) {
               try {
                 await supabase.auth.admin.updateUserById(existing.id, { email_confirm: true, user_metadata: { name }, app_metadata: { role, school_id: schoolId } })
-              } catch(e) { /* best-effort */ }
+              } catch (e) { /* best-effort */ }
               const { data: profile } = await supabase.from('users').upsert({ id: existing.id, email, name, role, school_id: schoolId, is_active: true }).select().single()
               return profile
             }
           }
-        } catch(e) { /* ignore */ }
+        } catch (e) { /* ignore */ }
         // fallback to users table lookup
         try {
           const { data: userRow } = await supabase.from('users').select('*').eq('email', email).limit(1).single()
           if (userRow) {
-            try { await supabase.auth.admin.updateUserById(userRow.id, { email_confirm: true, user_metadata: { name }, app_metadata: { role, school_id: schoolId } }) } catch(e){}
+            try { await supabase.auth.admin.updateUserById(userRow.id, { email_confirm: true, user_metadata: { name }, app_metadata: { role, school_id: schoolId } }) } catch (e) { }
             const { data: profile } = await supabase.from('users').upsert({ id: userRow.id, email, name, role, school_id: schoolId, is_active: true }).select().single()
             return profile
           }
-        } catch(e){}
+        } catch (e) { }
         throw createErr
       }
       throw createErr
@@ -83,9 +83,9 @@ function makeStudent(i, parentId, teacherId, routeId) {
   return {
     student_id: `LAS${suffix}`,
     name: faker.person.fullName(),
-    date_of_birth: faker.date.between('2010-01-01','2018-12-31').toISOString().slice(0,10),
-    grade: `Grade ${faker.datatype.number({min:1,max:8})}`,
-    class: `${faker.datatype.number({min:1,max:4})}${String.fromCharCode(65 + (i%4))}`,
+    date_of_birth: faker.date.between('2010-01-01', '2018-12-31').toISOString().slice(0, 10),
+    grade: `Grade ${faker.datatype.number({ min: 1, max: 8 })}`,
+    class: `${faker.datatype.number({ min: 1, max: 4 })}${String.fromCharCode(65 + (i % 4))}`,
     gender: (faker.person.sex && faker.person.sex() ? (faker.person.sex() === 'male' ? 'male' : 'female') : (Math.random() > 0.5 ? 'male' : 'female')),
     qr_code: `QR-${suffix}`,
     parent_id: parentId,
@@ -99,9 +99,9 @@ function makeStudent(i, parentId, teacherId, routeId) {
       coordinates: coords
     },
     medical_info: { allergies: [], medications: [], conditions: [], bloodType: null, doctorContact: null },
-  emergency_contacts: [{ name: 'Parent', phone: '+2547' + faker.string.numeric(8), relationship: 'Parent' }],
+    emergency_contacts: [{ name: 'Parent', phone: '+2547' + faker.string.numeric(8), relationship: 'Parent' }],
     transport_info: { needsTransport: true, pickupPoint: 'Main Stop', dropoffPoint: 'Main Stop' },
-    academic_info: { admissionDate: new Date().toISOString().slice(0,10), previousSchool: null },
+    academic_info: { admissionDate: new Date().toISOString().slice(0, 10), previousSchool: null },
     is_active: true,
     school_id: SCHOOL_ID
   }
@@ -115,59 +115,59 @@ async function run() {
     const { data: school } = await supabase.from('schools').upsert({ id: SCHOOL_ID, name: 'Little Angels School', address: 'Eldoret, Kenya', motto: "Nurturing Tomorrow's Leaders" }).select().single()
 
     // create admin if missing
-    const admin = await createAuthUser('dev.admin+demo@littleangels.ac.ke','admin123','Dev Admin','admin', SCHOOL_ID)
+    const admin = await createAuthUser('dev.admin+demo@littleangels.ac.ke', 'admin123', 'Dev Admin', 'admin', SCHOOL_ID)
     console.log('Admin ready:', admin.email)
 
     // create accounts person
-    const accounts = await createAuthUser('accounts.demo@littleangels.ac.ke','accounts123','Accounts Person','accounts', SCHOOL_ID)
+    const accounts = await createAuthUser('accounts.demo@littleangels.ac.ke', 'accounts123', 'Accounts Person', 'accounts', SCHOOL_ID)
 
     // create teachers
     const teacherProfiles = []
-    for (let t=1;t<=9;t++) {
-      const email = `teacher${t}.demo+${Date.now()%10000}@littleangels.ac.ke`
-      const prof = await createAuthUser(email,'teacher123',`Teacher ${t}`,'teacher', SCHOOL_ID)
+    for (let t = 1; t <= 9; t++) {
+      const email = `teacher${t}.demo+${Date.now() % 10000}@littleangels.ac.ke`
+      const prof = await createAuthUser(email, 'teacher123', `Teacher ${t}`, 'teacher', SCHOOL_ID)
       teacherProfiles.push(prof)
     }
     console.log('Teachers created:', teacherProfiles.length)
 
     // create drivers
     const driverProfiles = []
-    for (let d=1; d<=7; d++) {
-      const email = `driver${d}.demo+${Date.now()%10000}@littleangels.ac.ke`
-      const prof = await createAuthUser(email,'driver123',`Driver ${d}`,'driver', SCHOOL_ID)
+    for (let d = 1; d <= 7; d++) {
+      const email = `driver${d}.demo+${Date.now() % 10000}@littleangels.ac.ke`
+      const prof = await createAuthUser(email, 'driver123', `Driver ${d}`, 'driver', SCHOOL_ID)
       driverProfiles.push(prof)
     }
     console.log('Drivers created:', driverProfiles.length)
 
     // create other staff
     const staffProfiles = []
-    for (let s=1;s<=5;s++) {
-      const email = `staff${s}.demo+${Date.now()%10000}@littleangels.ac.ke`
-      const prof = await createAuthUser(email,'staff123',`Staff ${s}`,'staff', SCHOOL_ID)
+    for (let s = 1; s <= 5; s++) {
+      const email = `staff${s}.demo+${Date.now() % 10000}@littleangels.ac.ke`
+      const prof = await createAuthUser(email, 'staff123', `Staff ${s}`, 'staff', SCHOOL_ID)
       staffProfiles.push(prof)
     }
 
     // create parents pool
     const parentProfiles = []
-    for (let p=1;p<=60;p++) {
-      const email = `parent${p}.demo+${Date.now()%10000}@example.com`
-      const prof = await createAuthUser(email,'parent123',`Parent ${p}`,'parent', SCHOOL_ID)
+    for (let p = 1; p <= 60; p++) {
+      const email = `parent${p}.demo+${Date.now() % 10000}@example.com`
+      const prof = await createAuthUser(email, 'parent123', `Parent ${p}`, 'parent', SCHOOL_ID)
       parentProfiles.push(prof)
     }
     console.log('Parents created:', parentProfiles.length)
 
     // Vehicles + Routes (create 7)
     const vehicleUpserts = []
-    for (let v=1; v<=7; v++) {
+    for (let v = 1; v <= 7; v++) {
       vehicleUpserts.push({
-        plate_number: `EVE ${100+v}`,
+        plate_number: `EVE ${100 + v}`,
         make: 'Isuzu',
         model: 'NQR',
-        year: 2016+v%4,
+        year: 2016 + v % 4,
         capacity: 30,
         type: 'bus',
         color: 'White',
-        driver_id: driverProfiles[v-1]?.id,
+        driver_id: driverProfiles[v - 1]?.id,
         gps_device_id: `GPS-${v}`,
         current_location: randomEldoretCoord(),
         status: 'active',
@@ -183,7 +183,7 @@ async function run() {
     }
     console.log('Vehicles upserted:', (vehicles || []).length)
 
-    const routeUpserts = vehicles.map((veh, idx) => ({ name: `Eldoret Route ${idx+1}`, description: `Demo route ${idx+1}`, vehicle_id: veh.id, driver_id: driverProfiles[idx]?.id, stops: [ { name: `Stop ${idx+1}A`, lat: -0.5 + idx*0.01, lng: 35.1 + idx*0.01, time: '06:30' }, { name: `Stop ${idx+1}B`, lat: -0.49 + idx*0.01, lng: 35.11 + idx*0.01, time: '06:45' }, { name: `Little Angels School`, lat: -0.5, lng: 35.2, time: '07:30' } ], distance: 12 + idx, estimated_duration: 30+idx, is_active: true, school_id: SCHOOL_ID }))
+    const routeUpserts = vehicles.map((veh, idx) => ({ name: `Eldoret Route ${idx + 1}`, description: `Demo route ${idx + 1}`, vehicle_id: veh.id, driver_id: driverProfiles[idx]?.id, stops: [{ name: `Stop ${idx + 1}A`, lat: -0.5 + idx * 0.01, lng: 35.1 + idx * 0.01, time: '06:30' }, { name: `Stop ${idx + 1}B`, lat: -0.49 + idx * 0.01, lng: 35.11 + idx * 0.01, time: '06:45' }, { name: `Little Angels School`, lat: -0.5, lng: 35.2, time: '07:30' }], distance: 12 + idx, estimated_duration: 30 + idx, is_active: true, school_id: SCHOOL_ID }))
     // upsert routes (no ON CONFLICT clause because the routes table may lack a unique constraint on name)
     const { data: routes, error: routesErr } = await supabase.from('routes').upsert(routeUpserts).select()
     if (routesErr) {
@@ -197,20 +197,20 @@ async function run() {
 
     // Create students (130) distributing across parents, teachers, routes
     const studentsBatch = []
-    for (let i=1;i<=130;i++) {
-      const parent = parentProfiles[(i-1) % parentProfiles.length]
-      const teacher = teacherProfiles[(i-1) % teacherProfiles.length]
-      const route = routes[(i-1) % routes.length]
+    for (let i = 1; i <= 130; i++) {
+      const parent = parentProfiles[(i - 1) % parentProfiles.length]
+      const teacher = teacherProfiles[(i - 1) % teacherProfiles.length]
+      const route = routes[(i - 1) % routes.length]
       studentsBatch.push(makeStudent(i, parent.id, teacher.id, route.id))
     }
 
     // Insert in chunks to avoid payload size issues
     const chunkSize = 25
-    for (let k=0;k<studentsBatch.length;k+=chunkSize) {
-      const chunk = studentsBatch.slice(k, k+chunkSize)
+    for (let k = 0; k < studentsBatch.length; k += chunkSize) {
+      const chunk = studentsBatch.slice(k, k + chunkSize)
       const { data: ins, error: insErr } = await supabase.from('students').upsert(chunk, { onConflict: 'student_id' }).select()
       if (insErr) throw insErr
-      console.log(`Inserted students ${k+1}-${Math.min(k+chunkSize, studentsBatch.length)}`)
+      console.log(`Inserted students ${k + 1}-${Math.min(k + chunkSize, studentsBatch.length)}`)
     }
 
     console.log('✅ Large demo dataset seeded successfully.')

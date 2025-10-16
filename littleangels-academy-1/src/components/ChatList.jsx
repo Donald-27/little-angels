@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { toast } from 'sonner';
-import { 
-  Search, 
-  Plus, 
-  MessageCircle, 
-  Users, 
-  Phone, 
+import {
+  Search,
+  Plus,
+  MessageCircle,
+  Users,
+  Phone,
   Video,
   MoreVertical,
   Settings,
@@ -28,16 +28,25 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateChat, setShowCreateChat] = useState(false);
+  const [newChatName, setNewChatName] = useState('');
+  const [newChatType, setNewChatType] = useState('group');
 
   useEffect(() => {
-    loadChats();
-    subscribeToChats();
+    let cleanup = null;
+    (async () => {
+      await loadChats();
+      cleanup = subscribeToChats();
+    })();
+
+    return () => {
+      try { if (typeof cleanup === 'function') cleanup(); } catch (e) { /* ignore */ }
+    };
   }, [user]);
 
   const loadChats = async () => {
     try {
       setIsLoading(true);
-      
+
       // Get chats where user is a participant
       const { data: userChats, error: userChatsError } = await supabase
         .from('chat_participants')
@@ -151,7 +160,7 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
     const date = new Date(timestamp);
     const now = new Date();
     const diff = now - date;
-    
+
     if (diff < 60000) return 'Just now';
     if (diff < 3600000) return `${Math.floor(diff / 60000)}m`;
     if (diff < 86400000) return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -169,7 +178,7 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
 
   const getMessageStatus = (message) => {
     if (!message || message.sender_id !== user.id) return null;
-    
+
     if (message.read_at) return <CheckCheck className="h-4 w-4 text-blue-500" />;
     if (message.delivered_at) return <CheckCheck className="h-4 w-4 text-gray-400" />;
     return <Check className="h-4 w-4 text-gray-400" />;
@@ -223,7 +232,7 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
             </button>
           </div>
         </div>
-        
+
         {/* Search */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -260,9 +269,8 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
               <div
                 key={chat.id}
                 onClick={() => onSelectChat(chat)}
-                className={`flex items-center space-x-3 p-4 hover:bg-gray-50 cursor-pointer transition-colors ${
-                  selectedChatId === chat.id ? 'bg-blue-50 border-r-2 border-blue-500' : ''
-                }`}
+                className={`flex items-center space-x-3 p-4 hover:bg-gray-50 cursor-pointer transition-colors ${selectedChatId === chat.id ? 'bg-blue-50 border-r-2 border-blue-500' : ''
+                  }`}
               >
                 <div className="relative">
                   <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-semibold">
@@ -274,7 +282,7 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
                     </div>
                   )}
                 </div>
-                
+
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="font-semibold text-gray-900 truncate">{chat.name}</h3>
@@ -287,7 +295,7 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
                       {getMessageStatus(chat.last_message)}
                     </div>
                   </div>
-                  
+
                   {chat.last_message ? (
                     <div className="flex items-center space-x-2">
                       {getMessageIcon(chat.last_message.message_type)}
@@ -318,12 +326,13 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
                   type="text"
                   placeholder="Enter chat name..."
                   className="input-modern"
-                  id="chatName"
+                  value={newChatName}
+                  onChange={(e) => setNewChatName(e.target.value)}
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Chat Type</label>
-                <select className="input-modern" id="chatType">
+                <select className="input-modern" value={newChatType} onChange={(e) => setNewChatType(e.target.value)}>
                   <option value="group">Group Chat</option>
                   <option value="channel">Channel</option>
                 </select>
@@ -338,10 +347,12 @@ const ChatList = ({ onSelectChat, selectedChatId }) => {
               </button>
               <button
                 onClick={() => {
-                  const name = document.getElementById('chatName').value;
-                  const type = document.getElementById('chatType').value;
-                  if (name.trim()) {
-                    createNewChat(name.trim(), type);
+                  const name = (newChatName || '').trim();
+                  const type = newChatType || 'group';
+                  if (name) {
+                    createNewChat(name, type);
+                    setNewChatName('');
+                    setNewChatType('group');
                   }
                 }}
                 className="btn-modern"

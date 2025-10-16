@@ -34,7 +34,7 @@ const ParentTracking = () => {
       loadVehicleTracking();
       loadAttendanceStatus();
       loadVehicleAndDriver();
-      
+
       // Update tracking every 30 seconds
       const interval = setInterval(loadVehicleTracking, 30000);
       // subscribe to realtime updates for the vehicle
@@ -48,7 +48,7 @@ const ParentTracking = () => {
 
       return () => {
         clearInterval(interval);
-        try { channel.unsubscribe() } catch (e) {}
+        try { channel.unsubscribe() } catch (e) { }
       }
     }
   }, [selectedStudent]);
@@ -65,13 +65,13 @@ const ParentTracking = () => {
         .eq('parent_id', user.id);
 
       if (error) throw error;
-      
+
       setStudents(data || []);
-      
+
       if (data && data.length > 0) {
         setSelectedStudent(data[0]);
       }
-      
+
       setIsLoading(false);
     } catch (error) {
       console.error('Error loading student data:', error);
@@ -128,7 +128,7 @@ const ParentTracking = () => {
 
     try {
       const today = new Date().toISOString().slice(0, 10);
-      
+
       const { data, error } = await supabase
         .from('attendance')
         .select('*')
@@ -198,7 +198,7 @@ const ParentTracking = () => {
 
   const calculateETA = (location, nextStop) => {
     if (!location || !nextStop) return 'N/A';
-    
+
     // Simple calculation based on distance and average speed
     const distance = calculateDistance(
       location.lat,
@@ -206,10 +206,10 @@ const ParentTracking = () => {
       nextStop.lat,
       nextStop.lng
     );
-    
+
     const averageSpeed = 30; // km/h
     const timeInMinutes = (distance / averageSpeed) * 60;
-    
+
     const eta = new Date(Date.now() + timeInMinutes * 60 * 1000);
     return eta.toLocaleTimeString();
   };
@@ -255,11 +255,10 @@ const ParentTracking = () => {
             <div
               key={student.id}
               onClick={() => setSelectedStudent(student)}
-              className={`p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                selectedStudent?.id === student.id
+              className={`p-4 rounded-lg border-2 cursor-pointer transition-colors ${selectedStudent?.id === student.id
                   ? 'border-blue-500 bg-blue-50'
                   : 'border-gray-200 hover:border-gray-300'
-              }`}
+                }`}
             >
               <div className="font-semibold">{student.name}</div>
               <div className="text-sm text-gray-600">{student.grade} - {student.class}</div>
@@ -283,17 +282,15 @@ const ParentTracking = () => {
               </div>
               <div className="bg-gray-50 p-4 rounded-lg">
                 <div className="text-sm text-gray-600">Attendance Today</div>
-                <div className={`font-semibold px-2 py-1 rounded text-sm ${
-                  attendanceStatus ? getStatusColor(attendanceStatus.status) : 'text-gray-600 bg-gray-100'
-                }`}>
+                <div className={`font-semibold px-2 py-1 rounded text-sm ${attendanceStatus ? getStatusColor(attendanceStatus.status) : 'text-gray-600 bg-gray-100'
+                  }`}>
                   {attendanceStatus ? attendanceStatus.status : 'Not recorded'}
                 </div>
               </div>
               <div className="bg-gray-50 p-4 rounded-lg">
                 <div className="text-sm text-gray-600">Vehicle Status</div>
-                <div className={`font-semibold px-2 py-1 rounded text-sm ${
-                  vehicleLocation ? getVehicleStatusColor(vehicleLocation.status) : 'text-gray-600 bg-gray-100'
-                }`}>
+                <div className={`font-semibold px-2 py-1 rounded text-sm ${vehicleLocation ? getVehicleStatusColor(vehicleLocation.status) : 'text-gray-600 bg-gray-100'
+                  }`}>
                   {vehicleLocation ? vehicleLocation.status : 'Unknown'}
                   <div className="text-xs text-gray-500 mt-1">
                     {vehicleInfo?.plate_number ? `Plate: ${vehicleInfo.plate_number}` : ''}
@@ -325,7 +322,7 @@ const ParentTracking = () => {
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 />
-                
+
                 {/* Vehicle Location */}
                 {vehicleLocation && (
                   <Marker position={[vehicleLocation.location.lat, vehicleLocation.location.lng]}>
@@ -405,7 +402,7 @@ const ParentTracking = () => {
                     <div className="font-semibold">{routeData.estimated_duration} minutes</div>
                   </div>
                 </div>
-                
+
                 {routeData.stops && routeData.stops.length > 0 && (
                   <div>
                     <div className="text-sm text-gray-600 mb-2">Stops Schedule</div>

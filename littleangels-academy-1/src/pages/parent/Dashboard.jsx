@@ -4,13 +4,13 @@ import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
 import useDashboardData from '../../hooks/useDashboardData';
 import ChatList from '../../components/ChatList';
-import { 
-  Users, 
-  Bus, 
-  Calendar, 
-  MapPin, 
-  Phone, 
-  Mail, 
+import {
+  Users,
+  Bus,
+  Calendar,
+  MapPin,
+  Phone,
+  Mail,
   Clock,
   CheckCircle,
   XCircle,
@@ -193,7 +193,7 @@ const Badge = ({ children, variant = 'default', className = '' }) => {
 
 const Tabs = ({ value, onValueChange, children, className = '' }) => (
   <div className={className}>
-    {React.Children.map(children, child => 
+    {React.Children.map(children, child =>
       React.cloneElement(child, { value, onValueChange })
     )}
   </div>
@@ -260,11 +260,11 @@ const AnimatedLineChart = ({ data, color = "#3b82f6", height = 80, title, animat
       </div>
     </div>
   );
-  
+
   const maxValue = Math.max(...data.map(d => d.value));
   const minValue = Math.min(...data.map(d => d.value));
   const range = maxValue - minValue || 1;
-  
+
   const points = data.map((point, index) => {
     const x = (index / (data.length - 1)) * 100;
     const y = animated ? 100 - ((point.value - minValue) / range) * 100 : 100;
@@ -301,7 +301,7 @@ const AnimatedLineChart = ({ data, color = "#3b82f6", height = 80, title, animat
           points={points}
           className="transition-all duration-1000 ease-out"
         />
-        
+
         {/* Animated dots */}
         {animated && data.map((point, index) => {
           const x = (index / (data.length - 1)) * 100;
@@ -357,10 +357,9 @@ const AnimatedBarChart = ({ data, color = "#3b82f6", height = 200, title }) => {
 
 // Enhanced Glass Card Component with advanced animations
 const GlassCard = ({ children, className = "", onClick, hover = true, glow = false, delay = 0 }) => (
-  <div 
-    className={`glass-effect rounded-2xl shadow-xl transition-all duration-500 ${
-      hover ? 'hover:shadow-2xl hover:scale-[1.02] hover:bg-white/80' : ''
-    } ${glow ? 'glow-animation' : ''} ${className}`}
+  <div
+    className={`glass-effect rounded-2xl shadow-xl transition-all duration-500 ${hover ? 'hover:shadow-2xl hover:scale-[1.02] hover:bg-white/80' : ''
+      } ${glow ? 'glow-animation' : ''} ${className}`}
     onClick={onClick}
     style={{
       animationDelay: `${delay}ms`,
@@ -375,11 +374,10 @@ const GlassCard = ({ children, className = "", onClick, hover = true, glow = fal
 // Enhanced Communication Components
 const MessageBubble = ({ message, isOwn = false, timestamp, status = 'delivered', type = 'text' }) => (
   <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-4 animate-message-in`}>
-    <div className={`max-w-xs lg:max-w-md rounded-3xl px-4 py-2 transition-all duration-300 hover:scale-105 ${
-      isOwn 
-        ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-br-none shadow-lg' 
+    <div className={`max-w-xs lg:max-w-md rounded-3xl px-4 py-2 transition-all duration-300 hover:scale-105 ${isOwn
+        ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-br-none shadow-lg'
         : 'bg-gray-100 text-gray-800 rounded-bl-none shadow'
-    } ${type === 'emergency' ? 'border-2 border-red-400 animate-pulse' : ''}`}>
+      } ${type === 'emergency' ? 'border-2 border-red-400 animate-pulse' : ''}`}>
       {type === 'emergency' && (
         <div className="flex items-center mb-1">
           <AlertTriangle className="h-3 w-3 text-red-400 mr-1" />
@@ -387,9 +385,8 @@ const MessageBubble = ({ message, isOwn = false, timestamp, status = 'delivered'
         </div>
       )}
       <p className="text-sm">{message}</p>
-      <div className={`flex items-center justify-end mt-1 text-xs ${
-        isOwn ? 'text-blue-100' : 'text-gray-500'
-      }`}>
+      <div className={`flex items-center justify-end mt-1 text-xs ${isOwn ? 'text-blue-100' : 'text-gray-500'
+        }`}>
         <span>{new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
         {isOwn && (
           <span className="ml-1">
@@ -480,10 +477,9 @@ const EmergencyAlertSystem = () => {
         {alerts.filter(alert => alert.active).map(alert => (
           <div key={alert.id} className="p-4 border-b border-gray-200 last:border-b-0">
             <div className="flex items-start space-x-3">
-              <div className={`w-2 h-2 rounded-full mt-2 ${
-                alert.severity === 'critical' ? 'bg-red-500 animate-ping' : 
-                alert.severity === 'high' ? 'bg-orange-500' : 'bg-yellow-500'
-              }`} />
+              <div className={`w-2 h-2 rounded-full mt-2 ${alert.severity === 'critical' ? 'bg-red-500 animate-ping' :
+                  alert.severity === 'high' ? 'bg-orange-500' : 'bg-yellow-500'
+                }`} />
               <div className="flex-1">
                 <div className="flex items-center justify-between">
                   <h4 className="font-semibold text-sm">{alert.title}</h4>
@@ -646,19 +642,17 @@ const CommunicationPanel = () => {
               <div className="p-4 border-b border-white/20 bg-white/50">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      selectedChat.type === 'emergency' 
-                        ? 'bg-red-100 text-red-600' 
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${selectedChat.type === 'emergency'
+                        ? 'bg-red-100 text-red-600'
                         : 'bg-gradient-to-br from-blue-100 to-purple-100'
-                    }`}>
+                      }`}>
                       {selectedChat.avatar}
                     </div>
                     <div>
                       <h4 className="font-semibold">{selectedChat.name}</h4>
                       <p className="text-xs text-gray-500 flex items-center">
-                        <span className={`w-2 h-2 rounded-full mr-1 ${
-                          selectedChat.status === 'online' ? 'bg-green-500' : 'bg-gray-400'
-                        }`} />
+                        <span className={`w-2 h-2 rounded-full mr-1 ${selectedChat.status === 'online' ? 'bg-green-500' : 'bg-gray-400'
+                          }`} />
                         {selectedChat.status === 'online' ? 'Online' : 'Offline'}
                       </p>
                     </div>
@@ -692,26 +686,25 @@ const CommunicationPanel = () => {
 
               <div className="p-4 border-t border-white/20 bg-white/50">
                 <div className="flex items-center space-x-2">
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     className="text-gray-500 hover:text-gray-700 transition-all hover:scale-110"
                   >
                     <Paperclip className="h-4 w-4" />
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     className="text-gray-500 hover:text-gray-700 transition-all hover:scale-110"
                   >
                     <Image className="h-4 w-4" />
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className={`text-gray-500 hover:text-gray-700 transition-all hover:scale-110 ${
-                      isRecording ? 'text-red-500 animate-pulse' : ''
-                    }`}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`text-gray-500 hover:text-gray-700 transition-all hover:scale-110 ${isRecording ? 'text-red-500 animate-pulse' : ''
+                      }`}
                     onClick={startRecording}
                   >
                     <Mic className="h-4 w-4" />
@@ -723,7 +716,7 @@ const CommunicationPanel = () => {
                     className="flex-1 rounded-full"
                     onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
                   />
-                  <Button 
+                  <Button
                     onClick={sendMessage}
                     className="bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 transition-all duration-300 hover:scale-110 rounded-full"
                   >
@@ -779,7 +772,7 @@ const AcademicPerformance = ({ children }) => {
       <div className="flex items-center justify-between mb-6">
         <h3 className="text-xl font-semibold">Academic Performance</h3>
         <div className="flex items-center space-x-2">
-          <select 
+          <select
             className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             value={selectedChild?.id || ''}
             onChange={(e) => setSelectedChild(children.find(c => c.id === e.target.value))}
@@ -829,7 +822,7 @@ const AcademicPerformance = ({ children }) => {
         <div>
           <h4 className="font-semibold mb-4">Performance Trend</h4>
           <div className="space-y-6">
-            <AnimatedLineChart 
+            <AnimatedLineChart
               data={[
                 { label: 'Week 1', value: 85 },
                 { label: 'Week 2', value: 88 },
@@ -841,7 +834,7 @@ const AcademicPerformance = ({ children }) => {
               height={120}
               title="Mathematics Progress"
             />
-            <AnimatedBarChart 
+            <AnimatedBarChart
               data={subjects.map(s => ({ label: s.name.substring(0, 3), value: s.score }))}
               color="#3b82f6"
               height={120}
@@ -867,8 +860,8 @@ const AcademicPerformance = ({ children }) => {
                   <p className="text-sm text-gray-600">{test.type}</p>
                 </div>
                 <Badge variant={
-                  test.priority === 'high' ? 'destructive' : 
-                  test.priority === 'medium' ? 'secondary' : 'outline'
+                  test.priority === 'high' ? 'destructive' :
+                    test.priority === 'medium' ? 'secondary' : 'outline'
                 }>
                   {new Date(test.date).toLocaleDateString()}
                 </Badge>
@@ -930,14 +923,13 @@ const TransportTracking = ({ children }) => {
               <p className="text-sm font-medium">School Location</p>
               <p className="text-xs text-gray-600">Main Campus</p>
             </div>
-            
+
             {/* Bus Markers */}
             {activeTrips.map(trip => (
               <div
                 key={trip.id}
-                className={`absolute w-3 h-3 rounded-full animate-pulse ${
-                  trip.status === 'on_way' ? 'bg-green-500' : 'bg-blue-500'
-                }`}
+                className={`absolute w-3 h-3 rounded-full animate-pulse ${trip.status === 'on_way' ? 'bg-green-500' : 'bg-blue-500'
+                  }`}
                 style={{
                   left: `${50 + (Math.random() * 30 - 15)}%`,
                   top: `${50 + (Math.random() * 30 - 15)}%`
@@ -961,22 +953,21 @@ const TransportTracking = ({ children }) => {
               <GlassCard key={trip.id} className="p-4 hover:scale-105 transition-all">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center space-x-3">
-                    <div className={`w-3 h-3 rounded-full ${
-                      trip.status === 'on_way' ? 'bg-green-500 animate-pulse' : 'bg-blue-500'
-                    }`} />
+                    <div className={`w-3 h-3 rounded-full ${trip.status === 'on_way' ? 'bg-green-500 animate-pulse' : 'bg-blue-500'
+                      }`} />
                     <div>
                       <p className="font-semibold">{trip.childName}</p>
                       <p className="text-sm text-gray-600">{trip.busNumber}</p>
                     </div>
                   </div>
                   <Badge variant={
-                    trip.status === 'on_way' ? 'default' : 
-                    trip.status === 'at_school' ? 'secondary' : 'outline'
+                    trip.status === 'on_way' ? 'default' :
+                      trip.status === 'at_school' ? 'secondary' : 'outline'
                   }>
                     {trip.status === 'on_way' ? 'On the way' : 'Arrived'}
                   </Badge>
                 </div>
-                
+
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <p className="text-gray-600">Driver</p>
@@ -1133,9 +1124,9 @@ const ParentDashboard = () => {
 
   // Enhanced StatCard with advanced animations
   const StatCard = ({ title, value, icon: Icon, color = "blue", description, trend, onClick, delay = 0, glow = false }) => (
-    <div 
+    <div
       className="transform transition-all duration-700 ease-out hover:scale-105"
-      style={{ 
+      style={{
         transitionDelay: `${delay}ms`,
         animation: 'float 6s ease-in-out infinite'
       }}
@@ -1151,8 +1142,8 @@ const ParentDashboard = () => {
             {trend && (
               <div className="flex items-center mt-2">
                 <div className={`flex items-center ${trend > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {trend > 0 ? 
-                    <ArrowUpRight className="h-4 w-4" /> : 
+                  {trend > 0 ?
+                    <ArrowUpRight className="h-4 w-4" /> :
                     <ArrowDownRight className="h-4 w-4" />
                   }
                   <span className="text-xs font-medium ml-1">{Math.abs(trend)}%</span>
@@ -1183,13 +1174,12 @@ const ParentDashboard = () => {
   }
 
   return (
-    <div className={`min-h-screen transition-all duration-500 ${
-      darkMode 
-        ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white' 
+    <div className={`min-h-screen transition-all duration-500 ${darkMode
+        ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white'
         : 'bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50'
-    }`}>
-      <DashboardHeader 
-        title="Parent Dashboard" 
+      }`}>
+      <DashboardHeader
+        title="Parent Dashboard"
         subtitle="Monitor your children's transport and school activities in real-time"
         darkMode={darkMode}
         onThemeToggle={() => setDarkMode(!darkMode)}
@@ -1240,7 +1230,7 @@ const ParentDashboard = () => {
                 <span className="text-sm">Last updated: {realTimeData.lastUpdate.toLocaleTimeString()}</span>
               </div>
             </div>
-            <WeatherWidget 
+            <WeatherWidget
               temperature={realTimeData.temperature}
               condition={realTimeData.weather}
             />
@@ -1263,7 +1253,7 @@ const ParentDashboard = () => {
             trend={2.5}
             delay={0}
           />
-          
+
           <StatCard
             title="Attendance Rate"
             value={`${parentStats.attendanceRate}%`}
@@ -1273,7 +1263,7 @@ const ParentDashboard = () => {
             trend={5.2}
             delay={100}
           />
-          
+
           <StatCard
             title="Fee Balance"
             value={`KSh ${parentStats.feeBalance.toLocaleString()}`}
@@ -1284,7 +1274,7 @@ const ParentDashboard = () => {
             delay={200}
             glow={parentStats.pendingPayments > 0}
           />
-          
+
           <StatCard
             title="Rewards"
             value={parentStats.rewardsPoints}
@@ -1365,17 +1355,17 @@ const ParentDashboard = () => {
                 <Phone className="h-8 w-8 text-green-500 mx-auto mb-2" />
                 <p className="font-medium">Call School</p>
               </GlassCard>
-              
+
               <GlassCard className="p-4 text-center cursor-pointer hover:scale-105 transition-all duration-300">
                 <Mail className="h-8 w-8 text-blue-500 mx-auto mb-2" />
                 <p className="font-medium">Email Teacher</p>
               </GlassCard>
-              
+
               <GlassCard className="p-4 text-center cursor-pointer hover:scale-105 transition-all duration-300">
                 <Bell className="h-8 w-8 text-orange-500 mx-auto mb-2" />
                 <p className="font-medium">Report Absence</p>
               </GlassCard>
-              
+
               <GlassCard className="p-4 text-center cursor-pointer hover:scale-105 transition-all duration-300">
                 <AlertTriangle className="h-8 w-8 text-red-500 mx-auto mb-2" />
                 <p className="font-medium">Emergency</p>

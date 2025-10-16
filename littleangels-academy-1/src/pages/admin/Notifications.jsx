@@ -3,13 +3,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import DashboardHeader from '../../components/DashboardHeader';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { 
-  Bell, 
-  Plus, 
-  Send, 
-  Users, 
-  Mail, 
-  MessageSquare, 
+import {
+  Bell,
+  Plus,
+  Send,
+  Users,
+  Mail,
+  MessageSquare,
   AlertTriangle,
   CheckCircle,
   Info,
@@ -239,7 +239,7 @@ const NotificationsDashboard = () => {
       const readCount = notifications.reduce((count, notification) => {
         return count + (notification.notification_recipients?.filter(r => r.read_at).length || 0);
       }, 0);
-      
+
       const acknowledgeCount = notifications.reduce((count, notification) => {
         return count + (notification.notification_recipients?.filter(r => r.acknowledged_at).length || 0);
       }, 0);
@@ -350,7 +350,7 @@ const NotificationsDashboard = () => {
       if (data && data[0]) {
         // Create recipient records based on selected groups
         await createRecipientRecords(data[0].id, newNotification.recipients);
-        
+
         // Send through different channels
         await sendNotificationThroughChannels(data[0], newNotification.channels);
       }
@@ -465,7 +465,7 @@ const NotificationsDashboard = () => {
 
   const deleteNotification = async (id) => {
     if (!confirm('Are you sure you want to delete this notification?')) return;
-    
+
     try {
       const { error } = await supabase
         .from('notifications')
@@ -473,7 +473,7 @@ const NotificationsDashboard = () => {
         .eq('id', id);
 
       if (error) throw error;
-      
+
       toast.success('Notification deleted successfully');
       fetchAllData();
     } catch (error) {
@@ -484,7 +484,7 @@ const NotificationsDashboard = () => {
 
   const bulkDeleteNotifications = async () => {
     if (!bulkSelection.length || !confirm(`Are you sure you want to delete ${bulkSelection.length} notifications?`)) return;
-    
+
     try {
       const { error } = await supabase
         .from('notifications')
@@ -492,7 +492,7 @@ const NotificationsDashboard = () => {
         .in('id', bulkSelection);
 
       if (error) throw error;
-      
+
       toast.success(`${bulkSelection.length} notifications deleted successfully`);
       setBulkSelection([]);
       fetchAllData();
@@ -510,7 +510,7 @@ const NotificationsDashboard = () => {
         .eq('id', id);
 
       if (error) throw error;
-      
+
       toast.success('Notification archived');
       fetchAllData();
     } catch (error) {
@@ -528,7 +528,7 @@ const NotificationsDashboard = () => {
         .eq('user_id', user?.id);
 
       if (error) throw error;
-      
+
       fetchAllData();
     } catch (error) {
       console.error('Error marking as read:', error);
@@ -544,7 +544,7 @@ const NotificationsDashboard = () => {
         .eq('user_id', user?.id);
 
       if (error) throw error;
-      
+
       toast.success('Notification acknowledged');
       fetchAllData();
     } catch (error) {
@@ -579,7 +579,7 @@ const NotificationsDashboard = () => {
         }]);
 
       if (error) throw error;
-      
+
       toast.success('Template saved successfully');
       fetchTemplates();
     } catch (error) {
@@ -600,7 +600,7 @@ const NotificationsDashboard = () => {
         });
 
       if (error) throw error;
-      
+
       setUserPreferences(newPreferences);
       toast.success('Preferences updated');
     } catch (error) {
@@ -645,11 +645,11 @@ const NotificationsDashboard = () => {
   const filteredNotifications = useMemo(() => {
     return notifications.filter(notification => {
       const matchesSearch = notification.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         notification.message.toLowerCase().includes(searchTerm.toLowerCase());
+        notification.message.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesType = filterType === 'all' || notification.type === filterType;
       const matchesPriority = filterPriority === 'all' || notification.priority === filterPriority;
       const matchesStatus = filterStatus === 'all' || notification.status === filterStatus;
-      
+
       let matchesTab = true;
       switch (selectedTab) {
         case 'unread':
@@ -665,16 +665,15 @@ const NotificationsDashboard = () => {
           matchesTab = notification.status === 'scheduled';
           break;
       }
-      
+
       return matchesSearch && matchesType && matchesPriority && matchesStatus && matchesTab;
     });
   }, [notifications, searchTerm, filterType, filterPriority, filterStatus, selectedTab, user]);
 
   const StatCard = ({ title, value, subtitle, icon: Icon, color = "blue", trend, onClick }) => (
-    <Card 
-      className={`p-6 hover:shadow-lg transition-all duration-200 cursor-pointer border-0 shadow-md ${
-        onClick ? 'hover:scale-105' : ''
-      }`}
+    <Card
+      className={`p-6 hover:shadow-lg transition-all duration-200 cursor-pointer border-0 shadow-md ${onClick ? 'hover:scale-105' : ''
+        }`}
       onClick={onClick}
     >
       <div className="flex items-center justify-between">
@@ -685,9 +684,8 @@ const NotificationsDashboard = () => {
             <p className="text-sm text-gray-500">{subtitle}</p>
           )}
           {trend && (
-            <div className={`inline-flex items-center text-sm mt-1 ${
-              trend > 0 ? 'text-green-600' : 'text-red-600'
-            }`}>
+            <div className={`inline-flex items-center text-sm mt-1 ${trend > 0 ? 'text-green-600' : 'text-red-600'
+              }`}>
               {trend > 0 ? (
                 <TrendingUp className="h-4 w-4 mr-1" />
               ) : (
@@ -705,18 +703,16 @@ const NotificationsDashboard = () => {
             </div>
           )}
         </div>
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-          color === 'blue' ? 'bg-blue-100' :
-          color === 'green' ? 'bg-green-100' :
-          color === 'red' ? 'bg-red-100' :
-          color === 'purple' ? 'bg-purple-100' : 'bg-yellow-100'
-        }`}>
-          <Icon className={`h-6 w-6 ${
-            color === 'blue' ? 'text-blue-600' :
-            color === 'green' ? 'text-green-600' :
-            color === 'red' ? 'text-red-600' :
-            color === 'purple' ? 'text-purple-600' : 'text-yellow-600'
-          }`} />
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${color === 'blue' ? 'bg-blue-100' :
+            color === 'green' ? 'bg-green-100' :
+              color === 'red' ? 'bg-red-100' :
+                color === 'purple' ? 'bg-purple-100' : 'bg-yellow-100'
+          }`}>
+          <Icon className={`h-6 w-6 ${color === 'blue' ? 'text-blue-600' :
+              color === 'green' ? 'text-green-600' :
+                color === 'red' ? 'text-red-600' :
+                  color === 'purple' ? 'text-purple-600' : 'text-yellow-600'
+            }`} />
         </div>
       </div>
     </Card>
@@ -774,8 +770,8 @@ const NotificationsDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <DashboardHeader 
-        title="Notifications Center" 
+      <DashboardHeader
+        title="Notifications Center"
         subtitle="Manage and track all school communications"
       />
 
@@ -861,7 +857,7 @@ const NotificationsDashboard = () => {
                 <option value="archived">Archived</option>
               </select>
             </div>
-            
+
             {bulkSelection.length > 0 && (
               <div className="flex items-center space-x-2">
                 <span className="text-gray-600 text-sm">
@@ -942,13 +938,12 @@ const NotificationsDashboard = () => {
             const recipientCount = notification.notification_recipients?.length || 0;
             const readCount = notification.notification_recipients?.filter(r => r.read_at).length || 0;
             const acknowledgedCount = notification.notification_recipients?.filter(r => r.acknowledged_at).length || 0;
-            
+
             return (
-              <Card 
-                key={notification.id} 
-                className={`p-6 transition-all ${
-                  isSelected ? 'ring-2 ring-blue-500 ring-offset-2' : ''
-                } ${!isRead ? 'border-l-4 border-l-blue-500' : ''}`}
+              <Card
+                key={notification.id}
+                className={`p-6 transition-all ${isSelected ? 'ring-2 ring-blue-500 ring-offset-2' : ''
+                  } ${!isRead ? 'border-l-4 border-l-blue-500' : ''}`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-start space-x-4 flex-1">
@@ -967,15 +962,14 @@ const NotificationsDashboard = () => {
                       />
                       <div className={`w-10 h-10 rounded-full ${typeInfo.color === 'blue' ? 'bg-blue-100' :
                         typeInfo.color === 'green' ? 'bg-green-100' :
-                        typeInfo.color === 'red' ? 'bg-red-100' :
-                        typeInfo.color === 'yellow' ? 'bg-yellow-100' : 'bg-purple-100'
-                      } flex items-center justify-center`}>
-                        <typeInfo.icon className={`h-5 w-5 ${
-                          typeInfo.color === 'blue' ? 'text-blue-600' :
-                          typeInfo.color === 'green' ? 'text-green-600' :
-                          typeInfo.color === 'red' ? 'text-red-600' :
-                          typeInfo.color === 'yellow' ? 'text-yellow-600' : 'text-purple-600'
-                        }`} />
+                          typeInfo.color === 'red' ? 'bg-red-100' :
+                            typeInfo.color === 'yellow' ? 'bg-yellow-100' : 'bg-purple-100'
+                        } flex items-center justify-center`}>
+                        <typeInfo.icon className={`h-5 w-5 ${typeInfo.color === 'blue' ? 'text-blue-600' :
+                            typeInfo.color === 'green' ? 'text-green-600' :
+                              typeInfo.color === 'red' ? 'text-red-600' :
+                                typeInfo.color === 'yellow' ? 'text-yellow-600' : 'text-purple-600'
+                          }`} />
                       </div>
                     </div>
                     <div className="flex-1">
@@ -985,7 +979,7 @@ const NotificationsDashboard = () => {
                         </h3>
                         <Badge variant={
                           priorityInfo.color === 'red' ? 'destructive' :
-                          priorityInfo.color === 'orange' ? 'default' : 'outline'
+                            priorityInfo.color === 'orange' ? 'default' : 'outline'
                         }>
                           {priorityInfo.label}
                         </Badge>
@@ -1127,14 +1121,14 @@ const NotificationsDashboard = () => {
                 </Button>
               </div>
             </div>
-            
+
             <form onSubmit={createNotification} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Title *</label>
                   <Input
                     value={newNotification.title}
-                    onChange={(e) => setNewNotification({...newNotification, title: e.target.value})}
+                    onChange={(e) => setNewNotification({ ...newNotification, title: e.target.value })}
                     placeholder="Enter notification title"
                     required
                   />
@@ -1143,7 +1137,7 @@ const NotificationsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
                   <select
                     value={newNotification.type}
-                    onChange={(e) => setNewNotification({...newNotification, type: e.target.value})}
+                    onChange={(e) => setNewNotification({ ...newNotification, type: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {notificationTypes.map(type => (
@@ -1157,7 +1151,7 @@ const NotificationsDashboard = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Message *</label>
                 <textarea
                   value={newNotification.message}
-                  onChange={(e) => setNewNotification({...newNotification, message: e.target.value})}
+                  onChange={(e) => setNewNotification({ ...newNotification, message: e.target.value })}
                   placeholder="Enter detailed notification message..."
                   className="w-full px-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 h-32 resize-none"
                   required
@@ -1176,7 +1170,7 @@ const NotificationsDashboard = () => {
                         "Emergency notification: School closure information."
                       ];
                       const randomTemplate = templates[Math.floor(Math.random() * templates.length)];
-                      setNewNotification({...newNotification, message: randomTemplate});
+                      setNewNotification({ ...newNotification, message: randomTemplate });
                     }}
                     className="text-sm text-blue-600 hover:text-blue-800"
                   >
@@ -1190,7 +1184,7 @@ const NotificationsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Priority</label>
                   <select
                     value={newNotification.priority}
-                    onChange={(e) => setNewNotification({...newNotification, priority: e.target.value})}
+                    onChange={(e) => setNewNotification({ ...newNotification, priority: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {priorityLevels.map(priority => (
@@ -1210,7 +1204,7 @@ const NotificationsDashboard = () => {
                             const updatedChannels = e.target.checked
                               ? [...newNotification.channels, channel.value]
                               : newNotification.channels.filter(c => c !== channel.value);
-                            setNewNotification({...newNotification, channels: updatedChannels});
+                            setNewNotification({ ...newNotification, channels: updatedChannels });
                           }}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
@@ -1226,7 +1220,7 @@ const NotificationsDashboard = () => {
                     multiple
                     value={newNotification.recipients}
                     onChange={(e) => setNewNotification({
-                      ...newNotification, 
+                      ...newNotification,
                       recipients: Array.from(e.target.selectedOptions, option => option.value)
                     })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 h-24"
@@ -1244,7 +1238,7 @@ const NotificationsDashboard = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setNewNotification({...newNotification, recipients: ['all_parents', 'all_students']})}
+                      onClick={() => setNewNotification({ ...newNotification, recipients: ['all_parents', 'all_students'] })}
                       className="text-sm text-blue-600 hover:text-blue-800"
                     >
                       Select all
@@ -1259,7 +1253,7 @@ const NotificationsDashboard = () => {
                     <input
                       type="checkbox"
                       checked={newNotification.send_immediately}
-                      onChange={(e) => setNewNotification({...newNotification, send_immediately: e.target.checked})}
+                      onChange={(e) => setNewNotification({ ...newNotification, send_immediately: e.target.checked })}
                       className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                     />
                     <div>
@@ -1272,7 +1266,7 @@ const NotificationsDashboard = () => {
                     <input
                       type="checkbox"
                       checked={newNotification.requires_acknowledgment}
-                      onChange={(e) => setNewNotification({...newNotification, requires_acknowledgment: e.target.checked})}
+                      onChange={(e) => setNewNotification({ ...newNotification, requires_acknowledgment: e.target.checked })}
                       className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                     />
                     <div>
@@ -1288,7 +1282,7 @@ const NotificationsDashboard = () => {
                     <input
                       type="datetime-local"
                       value={newNotification.scheduled_time || ''}
-                      onChange={(e) => setNewNotification({...newNotification, scheduled_time: e.target.value})}
+                      onChange={(e) => setNewNotification({ ...newNotification, scheduled_time: e.target.value })}
                       min={new Date().toISOString().slice(0, 16)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
@@ -1330,20 +1324,20 @@ const NotificationsDashboard = () => {
                 <XCircle className="h-6 w-6" />
               </Button>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
               <Card className="p-6 text-center">
                 <BarChart3 className="h-12 w-12 text-blue-600 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Sent</h3>
                 <p className="text-3xl font-bold text-gray-900">{analytics.total}</p>
               </Card>
-              
+
               <Card className="p-6 text-center">
                 <MailOpen className="h-12 w-12 text-green-600 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Engagement Rate</h3>
                 <p className="text-3xl font-bold text-gray-900">{Math.round(analytics.engagementRate)}%</p>
               </Card>
-              
+
               <Card className="p-6 text-center">
                 <CheckCircle className="h-12 w-12 text-purple-600 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Acknowledgment Rate</h3>
@@ -1370,7 +1364,7 @@ const NotificationsDashboard = () => {
                         </div>
                         <div className="flex items-center space-x-2">
                           <div className="w-24 bg-gray-200 rounded-full h-2">
-                            <div 
+                            <div
                               className={`h-2 rounded-full bg-${type.color}-500`}
                               style={{ width: `${percentage}%` }}
                             ></div>

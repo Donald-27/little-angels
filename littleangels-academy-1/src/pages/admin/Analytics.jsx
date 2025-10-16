@@ -2,13 +2,13 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import DashboardHeader from '../../components/DashboardHeader';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { 
-  BarChart3, 
-  TrendingUp, 
+import {
+  BarChart3,
+  TrendingUp,
   TrendingDown,
-  Users, 
-  Bus, 
-  Calendar, 
+  Users,
+  Bus,
+  Calendar,
   DollarSign,
   Clock,
   MapPin,
@@ -64,11 +64,11 @@ import { toast } from 'sonner';
 // Simple SVG chart components for real data visualization
 const LineChartSimple = ({ data, color = "#ffffff", height = 120 }) => {
   if (!data || data.length === 0) return <div className="h-full flex items-center justify-center text-white/60">No data available</div>;
-  
+
   const maxValue = Math.max(...data.map(d => d.value));
   const minValue = Math.min(...data.map(d => d.value));
   const range = maxValue - minValue || 1;
-  
+
   const points = data.map((point, index) => {
     const x = (index / (data.length - 1)) * 100;
     const y = 100 - ((point.value - minValue) / range) * 100;
@@ -106,10 +106,10 @@ const LineChartSimple = ({ data, color = "#ffffff", height = 120 }) => {
 
 const BarChartSimple = ({ data, color = "#ffffff", height = 120 }) => {
   if (!data || data.length === 0) return <div className="h-full flex items-center justify-center text-white/60">No data available</div>;
-  
+
   const maxValue = Math.max(...data.map(d => d.value));
-  
-    <DashboardHeader title="Analytics Dashboard" subtitle="Real-time insights and performance metrics" />
+
+  <DashboardHeader title="Analytics Dashboard" subtitle="Real-time insights and performance metrics" />
   return (
     <div className="w-full h-full flex items-end justify-between space-x-1 px-2">
       {data.map((item, index) => (
@@ -155,12 +155,14 @@ const AnalyticsDashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMetrics, setSelectedMetrics] = useState(['attendance', 'transport', 'financial']);
 
+  // Fallback for studentsWithTransport to prevent runtime errors
+  const studentsWithTransport = analytics?.transport?.studentsWithTransport || 0;
   // Calculate date ranges based on timeRange selection
   const getDateRange = useCallback(() => {
     const now = new Date();
     let startDate = new Date();
-    
-    switch(timeRange) {
+
+    switch (timeRange) {
       case '7d':
         startDate.setDate(now.getDate() - 7);
         break;
@@ -176,7 +178,7 @@ const AnalyticsDashboard = () => {
       default:
         startDate.setDate(now.getDate() - 30);
     }
-    
+
     return { startDate, endDate: now };
   }, [timeRange]);
 
@@ -210,7 +212,7 @@ const AnalyticsDashboard = () => {
               ...prev.liveUpdates.slice(0, 9) // Keep only last 10 updates
             ]
           }));
-          
+
           // Refresh analytics data if it's a significant change
           if (['INSERT', 'UPDATE', 'DELETE'].includes(payload.eventType)) {
             fetchAnalytics();
@@ -251,7 +253,7 @@ const AnalyticsDashboard = () => {
         ]);
 
         const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
-        const onlineVehicles = onlineVehiclesRes.data?.filter(vehicle => 
+        const onlineVehicles = onlineVehiclesRes.data?.filter(vehicle =>
           vehicle.last_gps_update && new Date(vehicle.last_gps_update) > fifteenMinutesAgo
         ) || [];
 
@@ -280,16 +282,16 @@ const AnalyticsDashboard = () => {
     try {
       setLoading(true);
       setRefreshing(true);
-      
+
       const { startDate, endDate } = getDateRange();
-      
+
       // Fetch comprehensive analytics data with date filtering
       const [
-        studentsRes, 
-        vehiclesRes, 
-        routesRes, 
-        attendanceRes, 
-        tripsRes, 
+        studentsRes,
+        vehiclesRes,
+        routesRes,
+        attendanceRes,
+        tripsRes,
         paymentsRes,
         maintenanceRes,
         gpsDataRes,
@@ -352,11 +354,11 @@ const AnalyticsDashboard = () => {
 
       // Calculate comprehensive analytics
       const analyticsData = calculateAnalytics(
-        students, 
-        vehicles, 
-        routes, 
-        attendance, 
-        trips, 
+        students,
+        vehicles,
+        routes,
+        attendance,
+        trips,
         payments,
         maintenanceLogs,
         gpsData,
@@ -379,7 +381,7 @@ const AnalyticsDashboard = () => {
   const calculateAnalytics = (students, vehicles, routes, attendance, trips, payments, maintenanceLogs, gpsData, alerts, historicalData, startDate, endDate) => {
     const now = new Date();
     const daysInRange = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
-    
+
     // Overview metrics
     const totalStudents = students.length;
     const activeStudents = students.filter(s => s.is_active).length;
@@ -465,7 +467,7 @@ const AnalyticsDashboard = () => {
     const onTimeRate = trips.length > 0 ? (onTimeTrips / trips.length) * 100 : 0;
 
     // Safety score based on alerts and incidents
-    const safetyIncidents = alerts.filter(alert => 
+    const safetyIncidents = alerts.filter(alert =>
       alert.severity === 'high' && alert.type === 'safety'
     ).length;
     const safetyScore = Math.max(0, 100 - (safetyIncidents * 10)); // Deduct 10 points per safety incident
@@ -525,8 +527,8 @@ const AnalyticsDashboard = () => {
         totalRevenue: Math.round(totalRevenue * 100) / 100,
         monthlyRevenue: payments.filter(p => {
           const paymentDate = new Date(p.created_at);
-          return paymentDate.getMonth() === now.getMonth() && 
-                 paymentDate.getFullYear() === now.getFullYear();
+          return paymentDate.getMonth() === now.getMonth() &&
+            paymentDate.getFullYear() === now.getFullYear();
         }).reduce((sum, p) => sum + (p.amount || 0), 0),
         averagePayment: payments.length > 0 ? totalRevenue / payments.length : 0,
         pendingPayments: payments.filter(p => p.status === 'pending').length,
@@ -554,7 +556,7 @@ const AnalyticsDashboard = () => {
   const calculateDailyTrends = (historicalData, daysInRange) => {
     // Group data by day and calculate daily metrics
     const dailyData = {};
-    
+
     historicalData.forEach(record => {
       const date = record.date.split('T')[0];
       if (!dailyData[date]) {
@@ -565,7 +567,7 @@ const AnalyticsDashboard = () => {
           date: date
         };
       }
-      
+
       // Accumulate daily metrics (adjust based on your historical data structure)
       dailyData[date].attendance += record.attendance_rate || 0;
       dailyData[date].revenue += record.revenue || 0;
@@ -573,19 +575,19 @@ const AnalyticsDashboard = () => {
     });
 
     // Convert to arrays for charts
-    const attendanceTrend = Object.values(dailyData).map(d => ({ 
+    const attendanceTrend = Object.values(dailyData).map(d => ({
       label: new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      value: d.attendance 
+      value: d.attendance
     }));
 
-    const revenueTrend = Object.values(dailyData).map(d => ({ 
+    const revenueTrend = Object.values(dailyData).map(d => ({
       label: new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      value: d.revenue 
+      value: d.revenue
     }));
 
-    const tripsTrend = Object.values(dailyData).map(d => ({ 
+    const tripsTrend = Object.values(dailyData).map(d => ({
       label: new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      value: d.trips 
+      value: d.trips
     }));
 
     return {
@@ -599,16 +601,16 @@ const AnalyticsDashboard = () => {
     // Simple linear regression for predictions based on trends
     const predictNextValue = (data) => {
       if (data.length < 2) return data[0]?.value || 0;
-      
+
       const n = data.length;
       const sumX = data.reduce((sum, _, i) => sum + i, 0);
       const sumY = data.reduce((sum, point) => sum + point.value, 0);
       const sumXY = data.reduce((sum, point, i) => sum + i * point.value, 0);
       const sumX2 = data.reduce((sum, _, i) => sum + i * i, 0);
-      
+
       const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
       const nextValue = sumY / n + slope * (n - 1);
-      
+
       return Math.max(0, nextValue);
     };
 
@@ -620,9 +622,9 @@ const AnalyticsDashboard = () => {
   };
 
   const StatCard = ({ title, value, icon: Icon, gradient, trend, description, glow = false, onClick, expandable = false, isExpanded = false }) => (
-    <BeautifulCard 
-      gradient={gradient} 
-      glow={glow} 
+    <BeautifulCard
+      gradient={gradient}
+      glow={glow}
       className="p-6 cursor-pointer transition-all duration-300 hover:scale-105"
       onClick={onClick}
     >
@@ -691,10 +693,10 @@ const AnalyticsDashboard = () => {
     try {
       const timestamp = new Date().toISOString().split('T')[0];
       const filename = `analytics-export-${timestamp}.${format}`;
-      
+
       // In a real implementation, you would generate the file content
       toast.success(`Exporting data as ${format.toUpperCase()}...`);
-      
+
       // Simulate export process
       setTimeout(() => {
         toast.success(`Data exported successfully as ${filename}`);
@@ -788,7 +790,7 @@ const AnalyticsDashboard = () => {
               <span className="text-green-200 text-sm">Live tracking</span>
             </div>
           </div>
-          
+
           <div className="bg-white/10 backdrop-blur-lg rounded-lg p-4 border border-white/20">
             <div className="flex items-center justify-between">
               <div>
@@ -940,10 +942,10 @@ const AnalyticsDashboard = () => {
                 Predictions
               </TabsTrigger>
             </TabsList>
-            
+
             <div className="flex items-center space-x-4">
               <Filter className="h-4 w-4 text-white/60" />
-              <select 
+              <select
                 className="bg-white/20 backdrop-blur-lg border border-white/30 rounded-lg px-3 py-1 text-white text-sm focus:outline-none focus:ring-2 focus:ring-white/50"
                 value={selectedMetrics.join(',')}
                 onChange={(e) => setSelectedMetrics(e.target.value.split(','))}
@@ -959,34 +961,34 @@ const AnalyticsDashboard = () => {
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <ChartCard 
-                title="Attendance Trend" 
+              <ChartCard
+                title="Attendance Trend"
                 gradient="blue"
                 action={<Eye className="h-4 w-4 text-white/60 cursor-pointer" />}
               >
-                <LineChartSimple 
-                  data={analytics.trends.attendance} 
+                <LineChartSimple
+                  data={analytics.trends.attendance}
                   color="#60a5fa"
                   height={200}
                 />
                 <div className="flex justify-between items-center mt-4">
                   <span className="text-white/60 text-sm">Last {analytics.overview.daysInRange} days</span>
                   <span className="text-white font-semibold">
-                    {analytics.trends.attendance.length > 0 ? 
-                      `Avg: ${(analytics.trends.attendance.reduce((a, b) => a + b.value, 0) / analytics.trends.attendance.length).toFixed(1)}%` : 
+                    {analytics.trends.attendance.length > 0 ?
+                      `Avg: ${(analytics.trends.attendance.reduce((a, b) => a + b.value, 0) / analytics.trends.attendance.length).toFixed(1)}%` :
                       'No data'
                     }
                   </span>
                 </div>
               </ChartCard>
 
-              <ChartCard 
-                title="Revenue Trend" 
+              <ChartCard
+                title="Revenue Trend"
                 gradient="danger"
                 action={<Download className="h-4 w-4 text-white/60 cursor-pointer" />}
               >
-                <LineChartSimple 
-                  data={analytics.trends.revenue} 
+                <LineChartSimple
+                  data={analytics.trends.revenue}
                   color="#f87171"
                   height={200}
                 />
@@ -1007,7 +1009,7 @@ const AnalyticsDashboard = () => {
                       <span className="text-white/80 text-sm truncate">{vehicle.name}</span>
                       <div className="flex items-center space-x-2">
                         <div className="w-16 bg-white/20 rounded-full h-2">
-                          <div 
+                          <div
                             className="bg-white rounded-full h-2 transition-all duration-1000"
                             style={{ width: `${vehicle.utilization}%` }}
                           ></div>
@@ -1023,10 +1025,9 @@ const AnalyticsDashboard = () => {
                 <div className="space-y-3">
                   {analytics.alerts.recent.slice(0, 4).map((alert, index) => (
                     <div key={alert.id} className="flex items-start space-x-3">
-                      <div className={`w-2 h-2 rounded-full mt-2 ${
-                        alert.severity === 'high' ? 'bg-red-400' : 
-                        alert.severity === 'medium' ? 'bg-yellow-400' : 'bg-blue-400'
-                      }`}></div>
+                      <div className={`w-2 h-2 rounded-full mt-2 ${alert.severity === 'high' ? 'bg-red-400' :
+                          alert.severity === 'medium' ? 'bg-yellow-400' : 'bg-blue-400'
+                        }`}></div>
                       <div className="flex-1">
                         <p className="text-white text-sm font-medium">{alert.title}</p>
                         <p className="text-white/60 text-xs">{new Date(alert.created_at).toLocaleDateString()}</p>
@@ -1069,7 +1070,7 @@ const AnalyticsDashboard = () => {
                 <div className="text-center py-4">
                   <div className="text-6xl font-bold text-white mb-4">{analytics.attendance.rate}%</div>
                   <div className="w-full bg-white/20 rounded-full h-6 mb-4 mx-auto max-w-xs">
-                    <div 
+                    <div
                       className="bg-white rounded-full h-6 transition-all duration-1000 flex items-center justify-center"
                       style={{ width: `${analytics.attendance.rate}%` }}
                     >
@@ -1093,7 +1094,7 @@ const AnalyticsDashboard = () => {
                     </div>
                     <BeautifulBadge variant="success">{analytics.attendance.perfectAttendance}</BeautifulBadge>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                       <div className="w-4 h-4 bg-yellow-400 rounded"></div>
@@ -1103,7 +1104,7 @@ const AnalyticsDashboard = () => {
                       {analytics.attendance.studentBreakdown.length - analytics.attendance.perfectAttendance - analytics.attendance.lowAttendance}
                     </span>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                       <div className="w-4 h-4 bg-red-400 rounded"></div>
@@ -1113,22 +1114,22 @@ const AnalyticsDashboard = () => {
                   </div>
 
                   <div className="w-full bg-white/20 rounded-full h-3 mt-4">
-                    <div 
+                    <div
                       className="bg-green-400 rounded-full h-3 transition-all duration-1000"
-                      style={{ 
-                        width: `${(analytics.attendance.perfectAttendance / analytics.overview.totalStudents) * 100}%` 
+                      style={{
+                        width: `${(analytics.attendance.perfectAttendance / analytics.overview.totalStudents) * 100}%`
                       }}
                     ></div>
-                    <div 
+                    <div
                       className="bg-yellow-400 rounded-full h-3 transition-all duration-1000 -mt-3"
-                      style={{ 
+                      style={{
                         width: `${((analytics.attendance.studentBreakdown.length - analytics.attendance.perfectAttendance - analytics.attendance.lowAttendance) / analytics.overview.totalStudents) * 100}%`,
                         marginLeft: `${(analytics.attendance.perfectAttendance / analytics.overview.totalStudents) * 100}%`
                       }}
                     ></div>
-                    <div 
+                    <div
                       className="bg-red-400 rounded-full h-3 transition-all duration-1000 -mt-3"
-                      style={{ 
+                      style={{
                         width: `${(analytics.attendance.lowAttendance / analytics.overview.totalStudents) * 100}%`,
                         marginLeft: `${((analytics.attendance.studentBreakdown.length - analytics.attendance.lowAttendance) / analytics.overview.totalStudents) * 100}%`
                       }}
@@ -1146,7 +1147,7 @@ const AnalyticsDashboard = () => {
                 <div className="text-center py-4">
                   <div className="text-6xl font-bold text-white mb-4">{analytics.transport.utilizationRate}%</div>
                   <div className="w-full bg-white/20 rounded-full h-6 mb-4 mx-auto max-w-xs">
-                    <div 
+                    <div
                       className="bg-white rounded-full h-6 transition-all duration-1000 flex items-center justify-center"
                       style={{ width: `${analytics.transport.utilizationRate}%` }}
                     >
@@ -1214,17 +1215,17 @@ const AnalyticsDashboard = () => {
                     <div className="text-4xl font-bold text-white mb-2">${analytics.financial.totalRevenue.toLocaleString()}</div>
                     <p className="text-white/80">Total Revenue</p>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <span className="text-white/80">Monthly Revenue</span>
                     <span className="text-white font-bold">${analytics.financial.monthlyRevenue.toLocaleString()}</span>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <span className="text-white/80">Average Payment</span>
                     <span className="text-white font-bold">${analytics.financial.averagePayment.toFixed(2)}</span>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <span className="text-white/80">Payment Success Rate</span>
                     <span className="text-white font-bold">
@@ -1245,7 +1246,7 @@ const AnalyticsDashboard = () => {
                     </div>
                     <BeautifulBadge variant="success">{analytics.financial.completedPayments}</BeautifulBadge>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                       <div className="w-4 h-4 bg-yellow-400 rounded"></div>
@@ -1255,11 +1256,11 @@ const AnalyticsDashboard = () => {
                   </div>
 
                   <div className="w-full bg-white/20 rounded-full h-4 mt-4">
-                    <div 
+                    <div
                       className="bg-green-400 rounded-full h-4 transition-all duration-1000"
-                      style={{ 
-                        width: `${analytics.financial.completedPayments + analytics.financial.pendingPayments > 0 ? 
-                          (analytics.financial.completedPayments / (analytics.financial.completedPayments + analytics.financial.pendingPayments)) * 100 : 0}%` 
+                      style={{
+                        width: `${analytics.financial.completedPayments + analytics.financial.pendingPayments > 0 ?
+                          (analytics.financial.completedPayments / (analytics.financial.completedPayments + analytics.financial.pendingPayments)) * 100 : 0}%`
                       }}
                     ></div>
                   </div>
@@ -1282,7 +1283,7 @@ const AnalyticsDashboard = () => {
                 <div className="text-center py-4">
                   <div className="text-6xl font-bold text-white mb-4">{analytics.performance.efficiency}%</div>
                   <div className="w-full bg-white/20 rounded-full h-6 mb-4 mx-auto max-w-xs">
-                    <div 
+                    <div
                       className="bg-white rounded-full h-6 transition-all duration-1000 flex items-center justify-center"
                       style={{ width: `${analytics.performance.efficiency}%` }}
                     >
@@ -1292,7 +1293,7 @@ const AnalyticsDashboard = () => {
                     </div>
                   </div>
                   <p className="text-white/80">Overall system efficiency score</p>
-                  
+
                   <div className="grid grid-cols-3 gap-4 mt-6">
                     <div className="text-center">
                       <div className="text-xl font-bold text-white">{analytics.performance.onTimeRate}%</div>
@@ -1316,7 +1317,7 @@ const AnalyticsDashboard = () => {
                     <span className="text-white/80">Operational Efficiency</span>
                     <div className="flex items-center space-x-2">
                       <div className="w-20 bg-white/20 rounded-full h-2">
-                        <div 
+                        <div
                           className="bg-green-400 rounded-full h-2 transition-all duration-1000"
                           style={{ width: `${analytics.performance.efficiency}%` }}
                         ></div>
@@ -1324,12 +1325,12 @@ const AnalyticsDashboard = () => {
                       <span className="text-white font-bold w-8">{Math.round(analytics.performance.efficiency)}%</span>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <span className="text-white/80">Safety Compliance</span>
                     <div className="flex items-center space-x-2">
                       <div className="w-20 bg-white/20 rounded-full h-2">
-                        <div 
+                        <div
                           className="bg-blue-400 rounded-full h-2 transition-all duration-1000"
                           style={{ width: `${analytics.performance.safety}%` }}
                         ></div>
@@ -1337,12 +1338,12 @@ const AnalyticsDashboard = () => {
                       <span className="text-white font-bold w-8">{Math.round(analytics.performance.safety)}%</span>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <span className="text-white/80">Customer Satisfaction</span>
                     <div className="flex items-center space-x-2">
                       <div className="w-20 bg-white/20 rounded-full h-2">
-                        <div 
+                        <div
                           className="bg-purple-400 rounded-full h-2 transition-all duration-1000"
                           style={{ width: `${analytics.performance.satisfaction}%` }}
                         ></div>
@@ -1350,12 +1351,12 @@ const AnalyticsDashboard = () => {
                       <span className="text-white font-bold w-8">{Math.round(analytics.performance.satisfaction)}%</span>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <span className="text-white/80">On-Time Performance</span>
                     <div className="flex items-center space-x-2">
                       <div className="w-20 bg-white/20 rounded-full h-2">
-                        <div 
+                        <div
                           className="bg-yellow-400 rounded-full h-2 transition-all duration-1000"
                           style={{ width: `${analytics.performance.onTimeRate}%` }}
                         ></div>
@@ -1416,7 +1417,7 @@ const AnalyticsDashboard = () => {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start space-x-3">
                   <Rocket className="h-5 w-5 text-green-400 mt-0.5" />
                   <div>
@@ -1426,7 +1427,7 @@ const AnalyticsDashboard = () => {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start space-x-3">
                   <AlertTriangle className="h-5 w-5 text-red-400 mt-0.5" />
                   <div>
@@ -1459,7 +1460,7 @@ const AnalyticsDashboard = () => {
                 Configure
               </BeautifulButton>
             </div>
-            
+
             <div className="flex items-center space-x-2 text-white/60 text-sm">
               <Clock className="h-4 w-4" />
               <span>Last updated: {new Date().toLocaleTimeString()}</span>

@@ -53,7 +53,7 @@ export default function LocationPicker({ value, onChange, className = '' }) {
 
   const handlePositionChange = async (newPosition) => {
     setPosition(newPosition);
-    
+
     try {
       const response = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${newPosition[0]}&lon=${newPosition[1]}`
@@ -63,7 +63,7 @@ export default function LocationPicker({ value, onChange, className = '' }) {
       const parsed = data.address || {};
       const pretty = [parsed.house_number, parsed.road, parsed.suburb, parsed.city, parsed.state, parsed.country].filter(Boolean).join(', ') || addressStr;
       setAddress(pretty);
-      
+
       onChange({
         coordinates: newPosition,
         street: pretty,
@@ -75,7 +75,7 @@ export default function LocationPicker({ value, onChange, className = '' }) {
       console.error('Error reverse geocoding:', error);
       const addressStr = `${newPosition[0].toFixed(6)}, ${newPosition[1].toFixed(6)}`;
       setAddress(addressStr);
-      
+
       onChange({
         coordinates: newPosition,
         street: addressStr,
@@ -111,7 +111,7 @@ export default function LocationPicker({ value, onChange, className = '' }) {
   const handleManualAddress = (e) => {
     const newAddress = e.target.value;
     setAddress(newAddress);
-    
+
     onChange({
       coordinates: position,
       street: newAddress,

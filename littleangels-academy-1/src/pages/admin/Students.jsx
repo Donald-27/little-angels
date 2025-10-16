@@ -2,14 +2,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { 
-  Users, 
-  Plus, 
-  Search, 
-  Filter, 
-  Edit, 
-  Trash2, 
-  Eye, 
+import {
+  Users,
+  Plus,
+  Search,
+  Filter,
+  Edit,
+  Trash2,
+  Eye,
   Download,
   Upload,
   UserPlus,
@@ -194,7 +194,7 @@ const StudentsDashboard = () => {
       const total = students.length;
       const active = students.filter(s => s.is_active).length;
       const withTransport = students.filter(s => s.needs_transport).length;
-      
+
       const byGrade = {};
       students.forEach(student => {
         byGrade[student.grade] = (byGrade[student.grade] || 0) + 1;
@@ -203,7 +203,7 @@ const StudentsDashboard = () => {
       // Calculate attendance rate from real attendance data
       const attendanceRecords = students.flatMap(s => s.attendance || []);
       const presentRecords = attendanceRecords.filter(a => a.status === 'present');
-      const attendanceRate = attendanceRecords.length > 0 ? 
+      const attendanceRate = attendanceRecords.length > 0 ?
         (presentRecords.length / attendanceRecords.length) * 100 : 0;
 
       // Calculate average performance
@@ -219,11 +219,11 @@ const StudentsDashboard = () => {
         return created.getMonth() === currentMonth && created.getFullYear() === currentYear;
       }).length;
 
-      setStats({ 
-        total, 
-        active, 
-        withTransport, 
-        byGrade, 
+      setStats({
+        total,
+        active,
+        withTransport,
+        byGrade,
         attendanceRate: Math.round(attendanceRate),
         averagePerformance: Math.round(averagePerformance),
         newThisMonth
@@ -242,7 +242,7 @@ const StudentsDashboard = () => {
 
   const handleAddStudent = async (e) => {
     e.preventDefault();
-    
+
     try {
       // Generate unique student ID
       const studentCount = await supabase
@@ -259,10 +259,10 @@ const StudentsDashboard = () => {
         grade: formData.grade,
         class: formData.class,
         gender: formData.gender,
-  // address expected as an object from LocationPicker: { coordinates, street, lat, lng, raw }
-  address: formData.address || null,
-  lat: formData.address?.lat ?? null,
-  lng: formData.address?.lng ?? null,
+        // address expected as an object from LocationPicker: { coordinates, street, lat, lng, raw }
+        address: formData.address || null,
+        lat: formData.address?.lat ?? null,
+        lng: formData.address?.lng ?? null,
         medical_info: formData.medical_info,
         emergency_contact: formData.emergency_contact,
         parent_name: formData.parent_name,
@@ -348,8 +348,8 @@ const StudentsDashboard = () => {
         .single();
 
       if (feeStructure) {
-        const totalFee = feeStructure.tuition_fee + feeStructure.transport_fee + 
-                        feeStructure.activity_fee + feeStructure.exam_fee + feeStructure.other_fees;
+        const totalFee = feeStructure.tuition_fee + feeStructure.transport_fee +
+          feeStructure.activity_fee + feeStructure.exam_fee + feeStructure.other_fees;
 
         await supabase
           .from('student_fees')
@@ -375,9 +375,9 @@ const StudentsDashboard = () => {
         grade: formData.grade,
         class: formData.class,
         gender: formData.gender,
-  address: formData.address || null,
-  lat: formData.address?.lat ?? null,
-  lng: formData.address?.lng ?? null,
+        address: formData.address || null,
+        lat: formData.address?.lat ?? null,
+        lng: formData.address?.lng ?? null,
         medical_info: formData.medical_info,
         emergency_contact: formData.emergency_contact,
         parent_name: formData.parent_name,
@@ -422,7 +422,7 @@ const StudentsDashboard = () => {
       if (bulkData.class) updatePayload.class = bulkData.class;
       if (bulkData.needs_transport !== undefined) updatePayload.needs_transport = bulkData.needs_transport;
       if (bulkData.transport_notes) updatePayload.transport_notes = bulkData.transport_notes;
-      
+
       updatePayload.updated_at = new Date().toISOString();
 
       const { error } = await supabase
@@ -451,7 +451,7 @@ const StudentsDashboard = () => {
 
   const handleDeleteStudent = async (studentId) => {
     if (!confirm('Are you sure you want to delete this student? This action cannot be undone.')) return;
-    
+
     try {
       const { error } = await supabase
         .from('students')
@@ -471,7 +471,7 @@ const StudentsDashboard = () => {
 
   const handlePermanentDelete = async (studentId) => {
     if (!confirm('PERMANENT DELETE: Are you absolutely sure? This will permanently remove all student records including attendance, fees, and performance data.')) return;
-    
+
     try {
       const { error } = await supabase
         .from('students')
@@ -518,7 +518,7 @@ const StudentsDashboard = () => {
 
     try {
       const selectedStudentData = students.filter(s => selectedStudents.includes(s.id));
-      
+
       // Create notification for each selected student's parent
       const notifications = selectedStudentData.map(student => ({
         title: 'School Update',
@@ -550,7 +550,7 @@ const StudentsDashboard = () => {
   const exportStudentData = async () => {
     try {
       toast.success('Preparing student data export...');
-      
+
       const dataToExport = filteredStudents.map(student => ({
         'Student ID': student.student_id,
         'Name': student.name,
@@ -566,7 +566,7 @@ const StudentsDashboard = () => {
 
       // In a real app, this would generate and download a CSV/Excel file
       console.log('Exporting data:', dataToExport);
-      
+
       setTimeout(() => {
         toast.success('Student data exported successfully!');
       }, 2000);
@@ -631,25 +631,24 @@ const StudentsDashboard = () => {
   const filteredStudents = useMemo(() => {
     return students.filter(student => {
       const matchesSearch = student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         student.student_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         student.parent_name?.toLowerCase().includes(searchTerm.toLowerCase());
+        student.student_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        student.parent_name?.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesGrade = filterGrade === 'all' || student.grade === filterGrade;
-      const matchesStatus = filterStatus === 'all' || 
-                           (filterStatus === 'active' && student.is_active) ||
-                           (filterStatus === 'inactive' && !student.is_active);
-      const matchesTransport = filterTransport === 'all' || 
-                              (filterTransport === 'with_transport' && student.needs_transport) ||
-                              (filterTransport === 'without_transport' && !student.needs_transport);
-      
+      const matchesStatus = filterStatus === 'all' ||
+        (filterStatus === 'active' && student.is_active) ||
+        (filterStatus === 'inactive' && !student.is_active);
+      const matchesTransport = filterTransport === 'all' ||
+        (filterTransport === 'with_transport' && student.needs_transport) ||
+        (filterTransport === 'without_transport' && !student.needs_transport);
+
       return matchesSearch && matchesGrade && matchesStatus && matchesTransport;
     });
   }, [students, searchTerm, filterGrade, filterStatus, filterTransport]);
 
   const StatCard = ({ title, value, subtitle, icon: Icon, color = "blue", trend, onClick }) => (
-    <Card 
-      className={`p-6 hover:shadow-lg transition-all duration-200 cursor-pointer border-0 shadow-md ${
-        onClick ? 'hover:scale-105' : ''
-      }`}
+    <Card
+      className={`p-6 hover:shadow-lg transition-all duration-200 cursor-pointer border-0 shadow-md ${onClick ? 'hover:scale-105' : ''
+        }`}
       onClick={onClick}
     >
       <div className="flex items-center justify-between">
@@ -660,9 +659,8 @@ const StudentsDashboard = () => {
             <p className="text-sm text-gray-500">{subtitle}</p>
           )}
           {trend && (
-            <div className={`inline-flex items-center text-sm mt-1 ${
-              trend > 0 ? 'text-green-600' : 'text-red-600'
-            }`}>
+            <div className={`inline-flex items-center text-sm mt-1 ${trend > 0 ? 'text-green-600' : 'text-red-600'
+              }`}>
               {trend > 0 ? (
                 <TrendingUp className="h-4 w-4 mr-1" />
               ) : (
@@ -678,16 +676,14 @@ const StudentsDashboard = () => {
             </div>
           )}
         </div>
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-          color === 'blue' ? 'bg-blue-100' :
-          color === 'green' ? 'bg-green-100' :
-          color === 'purple' ? 'bg-purple-100' : 'bg-yellow-100'
-        }`}>
-          <Icon className={`h-6 w-6 ${
-            color === 'blue' ? 'text-blue-600' :
-            color === 'green' ? 'text-green-600' :
-            color === 'purple' ? 'text-purple-600' : 'text-yellow-600'
-          }`} />
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${color === 'blue' ? 'bg-blue-100' :
+            color === 'green' ? 'bg-green-100' :
+              color === 'purple' ? 'bg-purple-100' : 'bg-yellow-100'
+          }`}>
+          <Icon className={`h-6 w-6 ${color === 'blue' ? 'text-blue-600' :
+              color === 'green' ? 'text-green-600' :
+                color === 'purple' ? 'text-purple-600' : 'text-yellow-600'
+            }`} />
         </div>
       </div>
     </Card>
@@ -786,8 +782,8 @@ const StudentsDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <DashboardHeader 
-        title="Student Management System" 
+      <DashboardHeader
+        title="Student Management System"
         subtitle="Comprehensive student records, analytics, and communication"
       />
 
@@ -804,7 +800,7 @@ const StudentsDashboard = () => {
               <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-            
+
             {selectedStudents.length > 0 && (
               <div className="flex items-center space-x-2">
                 <span className="text-sm text-gray-600">
@@ -858,35 +854,35 @@ const StudentsDashboard = () => {
 
         {/* Enhanced Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard 
-            title="Total Students" 
-            value={stats.total} 
+          <StatCard
+            title="Total Students"
+            value={stats.total}
             subtitle="All registered students"
-            icon={Users} 
+            icon={Users}
             color="blue"
             trend={5.2}
           />
-          <StatCard 
-            title="Active Students" 
-            value={stats.active} 
+          <StatCard
+            title="Active Students"
+            value={stats.active}
             subtitle="Currently enrolled"
-            icon={UserCheck} 
+            icon={UserCheck}
             color="green"
             trend={2.1}
           />
-          <StatCard 
-            title="Attendance Rate" 
-            value={`${stats.attendanceRate}%`} 
+          <StatCard
+            title="Attendance Rate"
+            value={`${stats.attendanceRate}%`}
             subtitle="Average attendance"
-            icon={TrendingUp} 
+            icon={TrendingUp}
             color="purple"
             trend={1.5}
           />
-          <StatCard 
-            title="With Transport" 
-            value={stats.withTransport} 
+          <StatCard
+            title="With Transport"
+            value={stats.withTransport}
             subtitle="Using school transport"
-            icon={Bus} 
+            icon={Bus}
             color="yellow"
             trend={3.8}
           />
@@ -1152,10 +1148,10 @@ const StudentsDashboard = () => {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center space-x-2">
-                              <Badge 
+                              <Badge
                                 variant={student.is_active ? "default" : "secondary"}
-                                className={student.is_active 
-                                  ? "bg-green-100 text-green-800 border-green-200" 
+                                className={student.is_active
+                                  ? "bg-green-100 text-green-800 border-green-200"
                                   : "bg-gray-100 text-gray-800 border-gray-200"
                                 }
                               >
@@ -1195,7 +1191,7 @@ const StudentsDashboard = () => {
                       ))}
                     </tbody>
                   </table>
-                  
+
                   {filteredStudents.length === 0 && (
                     <div className="text-center py-12">
                       <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -1276,7 +1272,7 @@ const StudentsDashboard = () => {
                           <span className="text-sm font-medium text-gray-700">{grade}</span>
                           <div className="flex items-center space-x-2">
                             <div className="w-24 bg-gray-200 rounded-full h-2">
-                              <div 
+                              <div
                                 className="h-2 rounded-full bg-purple-500"
                                 style={{ width: `${percentage}%` }}
                               ></div>
@@ -1392,14 +1388,14 @@ const StudentsDashboard = () => {
                 <XCircle className="h-5 w-5" />
               </Button>
             </div>
-            
+
             <form onSubmit={handleAddStudent} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
                   <Input
                     value={formData.name}
-                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Enter student's full name"
                     required
                   />
@@ -1410,7 +1406,7 @@ const StudentsDashboard = () => {
                   <Input
                     type="date"
                     value={formData.date_of_birth}
-                    onChange={(e) => setFormData({...formData, date_of_birth: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
                     required
                   />
                 </div>
@@ -1420,7 +1416,7 @@ const StudentsDashboard = () => {
                   <Input
                     type="date"
                     value={formData.enrollment_date}
-                    onChange={(e) => setFormData({...formData, enrollment_date: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, enrollment_date: e.target.value })}
                     required
                   />
                 </div>
@@ -1429,7 +1425,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Gender *</label>
                   <select
                     value={formData.gender}
-                    onChange={(e) => setFormData({...formData, gender: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     required
                   >
@@ -1442,7 +1438,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Grade *</label>
                   <select
                     value={formData.grade}
-                    onChange={(e) => setFormData({...formData, grade: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     required
                   >
@@ -1457,7 +1453,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Class *</label>
                   <select
                     value={formData.class}
-                    onChange={(e) => setFormData({...formData, class: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, class: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     required
                   >
@@ -1472,7 +1468,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
                   <LocationPicker
                     value={formData.address}
-                    onChange={(location) => setFormData({...formData, address: location})}
+                    onChange={(location) => setFormData({ ...formData, address: location })}
                   />
                 </div>
 
@@ -1480,7 +1476,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Medical Information</label>
                   <textarea
                     value={formData.medical_info}
-                    onChange={(e) => setFormData({...formData, medical_info: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, medical_info: e.target.value })}
                     placeholder="Allergies, conditions, medications, etc."
                     rows="3"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -1491,7 +1487,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Special Needs</label>
                   <Input
                     value={formData.special_needs}
-                    onChange={(e) => setFormData({...formData, special_needs: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, special_needs: e.target.value })}
                     placeholder="Any special educational or physical needs"
                   />
                 </div>
@@ -1500,7 +1496,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Parent Name *</label>
                   <Input
                     value={formData.parent_name}
-                    onChange={(e) => setFormData({...formData, parent_name: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, parent_name: e.target.value })}
                     placeholder="Parent/Guardian name"
                     required
                   />
@@ -1510,7 +1506,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Parent Phone *</label>
                   <Input
                     value={formData.parent_phone}
-                    onChange={(e) => setFormData({...formData, parent_phone: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, parent_phone: e.target.value })}
                     placeholder="+254..."
                     required
                   />
@@ -1521,7 +1517,7 @@ const StudentsDashboard = () => {
                   <Input
                     type="email"
                     value={formData.parent_email}
-                    onChange={(e) => setFormData({...formData, parent_email: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, parent_email: e.target.value })}
                     placeholder="parent@email.com"
                   />
                 </div>
@@ -1530,7 +1526,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Emergency Contact</label>
                   <Input
                     value={formData.emergency_contact}
-                    onChange={(e) => setFormData({...formData, emergency_contact: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, emergency_contact: e.target.value })}
                     placeholder="Alternative emergency contact"
                   />
                 </div>
@@ -1540,7 +1536,7 @@ const StudentsDashboard = () => {
                     <input
                       type="checkbox"
                       checked={formData.needs_transport}
-                      onChange={(e) => setFormData({...formData, needs_transport: e.target.checked})}
+                      onChange={(e) => setFormData({ ...formData, needs_transport: e.target.checked })}
                       className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                     />
                     <div>
@@ -1556,7 +1552,7 @@ const StudentsDashboard = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Pickup Location</label>
                       <Input
                         value={formData.pickup_location}
-                        onChange={(e) => setFormData({...formData, pickup_location: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, pickup_location: e.target.value })}
                         placeholder="Morning pickup location"
                       />
                     </div>
@@ -1564,7 +1560,7 @@ const StudentsDashboard = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Dropoff Location</label>
                       <Input
                         value={formData.dropoff_location}
-                        onChange={(e) => setFormData({...formData, dropoff_location: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, dropoff_location: e.target.value })}
                         placeholder="Evening dropoff location"
                       />
                     </div>
@@ -1572,7 +1568,7 @@ const StudentsDashboard = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Transport Notes</label>
                       <Input
                         value={formData.transport_notes}
-                        onChange={(e) => setFormData({...formData, transport_notes: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, transport_notes: e.target.value })}
                         placeholder="Special instructions, timing, etc."
                       />
                     </div>
@@ -1589,8 +1585,8 @@ const StudentsDashboard = () => {
                 >
                   Cancel
                 </Button>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   className="bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/25"
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -1617,14 +1613,14 @@ const StudentsDashboard = () => {
                 <XCircle className="h-5 w-5" />
               </Button>
             </div>
-            
+
             <form onSubmit={handleUpdateStudent} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
                   <Input
                     value={formData.name}
-                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
                   />
                 </div>
@@ -1634,7 +1630,7 @@ const StudentsDashboard = () => {
                   <Input
                     type="date"
                     value={formData.date_of_birth}
-                    onChange={(e) => setFormData({...formData, date_of_birth: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
                     required
                   />
                 </div>
@@ -1644,7 +1640,7 @@ const StudentsDashboard = () => {
                   <Input
                     type="date"
                     value={formData.enrollment_date}
-                    onChange={(e) => setFormData({...formData, enrollment_date: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, enrollment_date: e.target.value })}
                     required
                   />
                 </div>
@@ -1653,7 +1649,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Gender *</label>
                   <select
                     value={formData.gender}
-                    onChange={(e) => setFormData({...formData, gender: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     required
                   >
@@ -1666,7 +1662,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Grade *</label>
                   <select
                     value={formData.grade}
-                    onChange={(e) => setFormData({...formData, grade: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     required
                   >
@@ -1681,7 +1677,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Class *</label>
                   <select
                     value={formData.class}
-                    onChange={(e) => setFormData({...formData, class: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, class: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     required
                   >
@@ -1696,7 +1692,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
                   <LocationPicker
                     value={formData.address}
-                    onChange={(location) => setFormData({...formData, address: location})}
+                    onChange={(location) => setFormData({ ...formData, address: location })}
                   />
                 </div>
 
@@ -1704,7 +1700,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Medical Information</label>
                   <textarea
                     value={formData.medical_info}
-                    onChange={(e) => setFormData({...formData, medical_info: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, medical_info: e.target.value })}
                     rows="3"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
@@ -1714,7 +1710,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Special Needs</label>
                   <Input
                     value={formData.special_needs}
-                    onChange={(e) => setFormData({...formData, special_needs: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, special_needs: e.target.value })}
                     placeholder="Any special educational or physical needs"
                   />
                 </div>
@@ -1723,7 +1719,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Parent Name *</label>
                   <Input
                     value={formData.parent_name}
-                    onChange={(e) => setFormData({...formData, parent_name: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, parent_name: e.target.value })}
                     required
                   />
                 </div>
@@ -1732,7 +1728,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Parent Phone *</label>
                   <Input
                     value={formData.parent_phone}
-                    onChange={(e) => setFormData({...formData, parent_phone: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, parent_phone: e.target.value })}
                     required
                   />
                 </div>
@@ -1742,7 +1738,7 @@ const StudentsDashboard = () => {
                   <Input
                     type="email"
                     value={formData.parent_email}
-                    onChange={(e) => setFormData({...formData, parent_email: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, parent_email: e.target.value })}
                   />
                 </div>
 
@@ -1750,7 +1746,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Emergency Contact</label>
                   <Input
                     value={formData.emergency_contact}
-                    onChange={(e) => setFormData({...formData, emergency_contact: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, emergency_contact: e.target.value })}
                   />
                 </div>
 
@@ -1759,7 +1755,7 @@ const StudentsDashboard = () => {
                     <input
                       type="checkbox"
                       checked={formData.needs_transport}
-                      onChange={(e) => setFormData({...formData, needs_transport: e.target.checked})}
+                      onChange={(e) => setFormData({ ...formData, needs_transport: e.target.checked })}
                       className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                     />
                     <div>
@@ -1775,21 +1771,21 @@ const StudentsDashboard = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Pickup Location</label>
                       <Input
                         value={formData.pickup_location}
-                        onChange={(e) => setFormData({...formData, pickup_location: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, pickup_location: e.target.value })}
                       />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Dropoff Location</label>
                       <Input
                         value={formData.dropoff_location}
-                        onChange={(e) => setFormData({...formData, dropoff_location: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, dropoff_location: e.target.value })}
                       />
                     </div>
                     <div className="md:col-span-2">
                       <label className="block text-sm font-medium text-gray-700 mb-2">Transport Notes</label>
                       <Input
                         value={formData.transport_notes}
-                        onChange={(e) => setFormData({...formData, transport_notes: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, transport_notes: e.target.value })}
                       />
                     </div>
                   </>
@@ -1805,8 +1801,8 @@ const StudentsDashboard = () => {
                 >
                   Cancel
                 </Button>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   className="bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/25"
                 >
                   <Edit className="h-4 w-4 mr-2" />
@@ -1833,13 +1829,13 @@ const StudentsDashboard = () => {
                 <XCircle className="h-5 w-5" />
               </Button>
             </div>
-            
+
             <form onSubmit={handleBulkUpdate} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Update Grade</label>
                 <select
                   value={bulkData.grade}
-                  onChange={(e) => setBulkData({...bulkData, grade: e.target.value})}
+                  onChange={(e) => setBulkData({ ...bulkData, grade: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   <option value="">Keep Current Grade</option>
@@ -1853,7 +1849,7 @@ const StudentsDashboard = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Update Class</label>
                 <select
                   value={bulkData.class}
-                  onChange={(e) => setBulkData({...bulkData, class: e.target.value})}
+                  onChange={(e) => setBulkData({ ...bulkData, class: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   <option value="">Keep Current Class</option>
@@ -1867,7 +1863,7 @@ const StudentsDashboard = () => {
                 <input
                   type="checkbox"
                   checked={bulkData.needs_transport}
-                  onChange={(e) => setBulkData({...bulkData, needs_transport: e.target.checked})}
+                  onChange={(e) => setBulkData({ ...bulkData, needs_transport: e.target.checked })}
                   className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                 />
                 <label className="text-sm font-medium text-gray-700">Update Transport Status</label>
@@ -1878,7 +1874,7 @@ const StudentsDashboard = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Transport Notes</label>
                   <Input
                     value={bulkData.transport_notes}
-                    onChange={(e) => setBulkData({...bulkData, transport_notes: e.target.value})}
+                    onChange={(e) => setBulkData({ ...bulkData, transport_notes: e.target.value })}
                     placeholder="Transport instructions for all selected students"
                   />
                 </div>
@@ -1899,8 +1895,8 @@ const StudentsDashboard = () => {
                 >
                   Cancel
                 </Button>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   className="bg-blue-600 hover:bg-blue-700"
                 >
                   <Edit className="h-4 w-4 mr-2" />

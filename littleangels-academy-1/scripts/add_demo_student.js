@@ -34,9 +34,9 @@ function makeStudent() {
       coordinates: { lat: -1.2921, lng: 36.8219 }
     },
     medical_info: { allergies: [], bloodType: null, conditions: [], medications: [], doctorContact: null },
-    emergency_contacts: [ { name: 'Demo Parent', phone: '+254700000000', relationship: 'Parent' } ],
+    emergency_contacts: [{ name: 'Demo Parent', phone: '+254700000000', relationship: 'Parent' }],
     transport_info: { pickupPoint: 'Demo Stop', dropoffPoint: 'Demo Stop', needsTransport: false, specialInstructions: null },
-    academic_info: { performance: null, admissionDate: new Date().toISOString().slice(0,10), previousSchool: null },
+    academic_info: { performance: null, admissionDate: new Date().toISOString().slice(0, 10), previousSchool: null },
     is_active: true,
     school_id: SCHOOL_ID
   }

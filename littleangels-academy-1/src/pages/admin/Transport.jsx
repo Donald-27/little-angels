@@ -646,14 +646,14 @@ const TransportDashboard = () => {
           )}
         </div>
         <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${color === 'blue' ? 'bg-blue-100' :
-            color === 'green' ? 'bg-green-100' :
-              color === 'purple' ? 'bg-purple-100' :
-                color === 'red' ? 'bg-red-100' : 'bg-yellow-100'
+          color === 'green' ? 'bg-green-100' :
+            color === 'purple' ? 'bg-purple-100' :
+              color === 'red' ? 'bg-red-100' : 'bg-yellow-100'
           }`}>
           <Icon className={`h-6 w-6 ${color === 'blue' ? 'text-blue-600' :
-              color === 'green' ? 'text-green-600' :
-                color === 'purple' ? 'text-purple-600' :
-                  color === 'red' ? 'text-red-600' : 'text-yellow-600'
+            color === 'green' ? 'text-green-600' :
+              color === 'purple' ? 'text-purple-600' :
+                color === 'red' ? 'text-red-600' : 'text-yellow-600'
             }`} />
         </div>
       </div>
@@ -676,9 +676,9 @@ const TransportDashboard = () => {
 
     return (
       <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${color === 'green' ? 'bg-green-100 text-green-800' :
-          color === 'blue' ? 'bg-blue-100 text-blue-800' :
-            color === 'yellow' ? 'bg-yellow-100 text-yellow-800' :
-              color === 'red' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'
+        color === 'blue' ? 'bg-blue-100 text-blue-800' :
+          color === 'yellow' ? 'bg-yellow-100 text-yellow-800' :
+            color === 'red' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'
         }`}>
         <StatusIcon className="h-3 w-3 mr-1" />
         {vehicle.status.replace('_', ' ')}
@@ -1087,7 +1087,7 @@ const TransportDashboard = () => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => { setVehicleForm(prev => ({...prev, vehicle_id: vehicle.id})); setModalType('assign-route'); setShowAddModal(true); }}
+                            onClick={() => { setVehicleForm(prev => ({ ...prev, vehicle_id: vehicle.id })); setModalType('assign-route'); setShowAddModal(true); }}
                             className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 transition-all duration-200"
                           >
                             Assign Route
@@ -1333,7 +1333,7 @@ const TransportDashboard = () => {
                         </div>
                         <div className="text-right">
                           <div className={`text-sm font-medium ${daysUntilDue <= 0 ? 'text-red-600' :
-                              daysUntilDue <= 7 ? 'text-orange-600' : 'text-green-600'
+                            daysUntilDue <= 7 ? 'text-orange-600' : 'text-green-600'
                             }`}>
                             {daysUntilDue <= 0 ? 'OVERDUE' : `${daysUntilDue} days`}
                           </div>
@@ -1357,7 +1357,7 @@ const TransportDashboard = () => {
       </div>
 
       {/* Add Vehicle Modal */}
-  {showAddModal && modalType === 'vehicle' && (
+      {showAddModal && modalType === 'vehicle' && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between mb-6">
@@ -1415,7 +1415,7 @@ const TransportDashboard = () => {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Select Route</label>
-                <select className="w-full px-3 py-2 border rounded-lg" value={vehicleForm.route_id || ''} onChange={(e) => setVehicleForm(prev => ({...prev, route_id: e.target.value}))}>
+                <select className="w-full px-3 py-2 border rounded-lg" value={vehicleForm.route_id || ''} onChange={(e) => setVehicleForm(prev => ({ ...prev, route_id: e.target.value }))}>
                   <option value="">-- Select a route --</option>
                   {routes.map(r => (
                     <option key={r.id} value={r.id}>{r.name} ({r.distance} km)</option>
@@ -1453,69 +1453,69 @@ const TransportDashboard = () => {
         </div>
       )}
 
-          {/* Add Route Modal */}
-          {showAddModal && modalType === 'route' && (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold text-gray-900">Add New Route</h2>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAddModal(false)}
-                    className="h-8 w-8 p-0 hover:bg-gray-100 transition-colors duration-200"
-                  >
-                    <XCircle className="h-5 w-5" />
-                  </Button>
-                </div>
-
-                <form onSubmit={handleAddRoute} className="space-y-6">
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Route Name</label>
-                      <input value={routeForm.name} onChange={(e) => setRouteForm({...routeForm, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Estimated Duration (min)</label>
-                      <input type="number" value={routeForm.estimated_duration} onChange={(e) => setRouteForm({...routeForm, estimated_duration: Number(e.target.value)})} className="w-full px-3 py-2 border rounded-lg" />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Draw stops on the map (click to add)</label>
-                    <div className="h-80 rounded-lg overflow-hidden">
-                      <MapContainer center={[-1.2921, 36.8219]} zoom={13} className="h-full w-full">
-                        <TileLayer
-                          attribution='&copy; OpenStreetMap contributors'
-                          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        />
-                        <RouteMapEditor stops={routeForm.stops} setStops={(stops) => setRouteForm({...routeForm, stops})} />
-                      </MapContainer>
-                    </div>
-                    <p className="text-sm text-gray-500 mt-2">Stops: {routeForm.stops?.length || 0}</p>
-                  </div>
-
-                  <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setShowAddModal(false)}
-                      className="border-gray-300 hover:bg-gray-50 transition-all duration-200"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      className="bg-green-600 hover:bg-green-700 shadow-lg shadow-green-500/25 transition-all duration-200 hover:scale-105"
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Route
-                    </Button>
-                  </div>
-                </form>
-              </div>
+      {/* Add Route Modal */}
+      {showAddModal && modalType === 'route' && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-gray-900">Add New Route</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAddModal(false)}
+                className="h-8 w-8 p-0 hover:bg-gray-100 transition-colors duration-200"
+              >
+                <XCircle className="h-5 w-5" />
+              </Button>
             </div>
-          )}
+
+            <form onSubmit={handleAddRoute} className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Route Name</label>
+                  <input value={routeForm.name} onChange={(e) => setRouteForm({ ...routeForm, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Estimated Duration (min)</label>
+                  <input type="number" value={routeForm.estimated_duration} onChange={(e) => setRouteForm({ ...routeForm, estimated_duration: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Draw stops on the map (click to add)</label>
+                <div className="h-80 rounded-lg overflow-hidden">
+                  <MapContainer center={[-1.2921, 36.8219]} zoom={13} className="h-full w-full">
+                    <TileLayer
+                      attribution='&copy; OpenStreetMap contributors'
+                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    />
+                    <RouteMapEditor stops={routeForm.stops} setStops={(stops) => setRouteForm({ ...routeForm, stops })} />
+                  </MapContainer>
+                </div>
+                <p className="text-sm text-gray-500 mt-2">Stops: {routeForm.stops?.length || 0}</p>
+              </div>
+
+              <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowAddModal(false)}
+                  className="border-gray-300 hover:bg-gray-50 transition-all duration-200"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="bg-green-600 hover:bg-green-700 shadow-lg shadow-green-500/25 transition-all duration-200 hover:scale-105"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Route
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Live Tracking Modal */}
       {showTrackingModal && trackingVehicle && (

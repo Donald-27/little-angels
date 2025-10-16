@@ -26,20 +26,20 @@ async function countTable(name) {
 }
 
 async function smoke() {
-  const tables = ['users','students','vehicles','routes','messages','notifications','attendance','payments','settings']
+  const tables = ['users', 'students', 'vehicles', 'routes', 'messages', 'notifications', 'attendance', 'payments', 'settings']
   const results = {}
   for (const t of tables) {
     results[t] = await countTable(t)
   }
 
   console.log('\n=== Smoke check results ===')
-  for (const [k,v] of Object.entries(results)) {
+  for (const [k, v] of Object.entries(results)) {
     console.log(`${k.padEnd(14)} : ${v === null ? 'ERROR/UNKNOWN' : v}`)
   }
 
   // Quick sanity: list an admin user if available
   try {
-    const { data, error } = await supabase.from('users').select('id,email,name,role,school_id').eq('role','admin').limit(1).single()
+    const { data, error } = await supabase.from('users').select('id,email,name,role,school_id').eq('role', 'admin').limit(1).single()
     if (error) console.log('admin user fetch ->', error.message || error)
     else console.log('\nAdmin user sample:', data)
   } catch (e) {

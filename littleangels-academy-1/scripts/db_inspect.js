@@ -12,7 +12,7 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 
 async function inspect() {
-  const tables = ['users','students','vehicles','routes','notifications','attendance','payments','settings']
+  const tables = ['users', 'students', 'vehicles', 'routes', 'notifications', 'attendance', 'payments', 'settings']
   for (const t of tables) {
     try {
       const { data, error, count } = await supabase.from(t).select('*', { count: 'exact', head: false }).limit(5)

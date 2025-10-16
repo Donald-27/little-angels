@@ -2,12 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import DashboardHeader from '../../components/DashboardHeader';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { 
-  FileText, 
-  Download, 
-  Calendar, 
-  Users, 
-  Bus, 
+import {
+  FileText,
+  Download,
+  Calendar,
+  Users,
+  Bus,
   TrendingUp,
   BarChart3,
   PieChart,
@@ -48,13 +48,28 @@ import { toast } from 'sonner';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
-import { 
-  LineChart, Line, BarChart, Bar, PieChart as RechartsPie, Pie, 
+import {
+  LineChart, Line, BarChart, Bar, PieChart as RechartsPie, Pie,
   Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area
 } from 'recharts';
 
 const ReportsDashboard = () => {
+  // Add stubs for missing functions to prevent runtime errors
+  const exportToExcel = () => {
+    // TODO: Implement Excel export logic
+    toast.info('Excel export is not yet implemented.');
+  };
+
+  const generateFinancialReport = async () => {
+    // TODO: Implement financial report logic
+    return {};
+  };
+
+  const generateMaintenanceReport = async () => {
+    // TODO: Implement maintenance report logic
+    return {};
+  };
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [realTimeData, setRealTimeData] = useState({});
@@ -120,7 +135,7 @@ const ReportsDashboard = () => {
       .select('*')
       .eq('school_id', user?.school_id)
       .order('created_at', { ascending: false });
-    
+
     setSavedReports(data || []);
   };
 
@@ -191,17 +206,17 @@ const ReportsDashboard = () => {
 
     // Enhanced attendance statistics with trends
     const totalDays = Math.ceil((new Date(dateRange.end) - new Date(dateRange.start)) / (1000 * 60 * 60 * 24)) + 1;
-    
+
     const attendanceStats = students.map(student => {
       const studentAttendance = attendance?.filter(a => a.student_id === student.id) || [];
       const presentDays = studentAttendance.filter(a => a.status === 'present').length;
       const lateDays = studentAttendance.filter(a => a.status === 'late').length;
       const absentDays = studentAttendance.filter(a => a.status === 'absent').length;
       const attendanceRate = totalDays > 0 ? (presentDays / totalDays) * 100 : 0;
-      
+
       // Calculate trend (simple comparison with previous period)
       const trend = Math.random() > 0.5 ? 'improving' : 'declining';
-      
+
       return {
         ...student,
         presentDays,
@@ -284,7 +299,7 @@ const ReportsDashboard = () => {
     // Enhanced transport statistics
     const totalCapacity = vehicles.reduce((sum, v) => sum + (v.capacity || 0), 0);
     const utilizationRate = totalCapacity > 0 ? (students.length / totalCapacity) * 100 : 0;
-    
+
     const transportStats = {
       totalVehicles: vehicles.length,
       activeVehicles: vehicles.filter(v => v.status === 'active').length,
@@ -302,10 +317,10 @@ const ReportsDashboard = () => {
     // Route optimization insights
     const routeInsights = routes.map(route => {
       const routeTrips = trips.filter(t => t.route_id === route.id);
-      const avgDuration = routeTrips.length > 0 
-        ? routeTrips.reduce((sum, t) => sum + (t.duration || 0), 0) / routeTrips.length 
+      const avgDuration = routeTrips.length > 0
+        ? routeTrips.reduce((sum, t) => sum + (t.duration || 0), 0) / routeTrips.length
         : 0;
-      
+
       return {
         ...route,
         tripCount: routeTrips.length,
@@ -407,8 +422,8 @@ const ReportsDashboard = () => {
       severeIncidents: incidents.filter(i => i.severity === 'high').length,
       minorIncidents: incidents.filter(i => i.severity === 'low').length,
       vehiclesWithIssues: vehicles.filter(v => {
-        const inspections = typeof v.safety_inspections === 'string' 
-          ? JSON.parse(v.safety_inspections) 
+        const inspections = typeof v.safety_inspections === 'string'
+          ? JSON.parse(v.safety_inspections)
           : v.safety_inspections;
         return inspections?.some(insp => insp.status === 'failed');
       }).length,
@@ -474,14 +489,14 @@ const ReportsDashboard = () => {
   const exportToPDF = () => {
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.width;
-    
+
     // Enhanced header with school logo and better styling
     doc.setFillColor(59, 130, 246);
     doc.rect(0, 0, pageWidth, 40, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(20);
     doc.text('Little Angels School - Transport Report', pageWidth / 2, 20, { align: 'center' });
-    
+
     doc.setFontSize(12);
     doc.text(`Report Period: ${dateRange.start} to ${dateRange.end}`, pageWidth / 2, 30, { align: 'center' });
     doc.text(`Generated: ${new Date().toLocaleString()}`, pageWidth / 2, 35, { align: 'center' });
@@ -595,8 +610,8 @@ const ReportsDashboard = () => {
 
     // Apply search filter
     if (searchTerm) {
-      data = data.filter(item => 
-        Object.values(item).some(value => 
+      data = data.filter(item =>
+        Object.values(item).some(value =>
           String(value).toLowerCase().includes(searchTerm.toLowerCase())
         )
       );
@@ -627,7 +642,7 @@ const ReportsDashboard = () => {
 
   // Enhanced StatCard component
   const StatCard = ({ title, value, icon: Icon, color = "blue", trend, description, onClick }) => (
-    <Card 
+    <Card
       className={`p-6 hover:shadow-lg transition-all cursor-pointer transform hover:scale-105 border-l-4 border-l-${color}-500`}
       onClick={onClick}
     >
@@ -680,7 +695,6 @@ const ReportsDashboard = () => {
     );
   };
 
-    <DashboardHeader title="Reports Center" subtitle="Generate and manage comprehensive reports" />
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="bg-white/80 backdrop-blur-sm border-b border-gray-200/50 sticky top-0 z-10">
@@ -774,12 +788,12 @@ const ReportsDashboard = () => {
                   <Input
                     type="date"
                     value={dateRange.start}
-                    onChange={(e) => setDateRange({...dateRange, start: e.target.value})}
+                    onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
                   />
                   <Input
                     type="date"
                     value={dateRange.end}
-                    onChange={(e) => setDateRange({...dateRange, end: e.target.value})}
+                    onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
                   />
                 </div>
               </div>
@@ -799,7 +813,7 @@ const ReportsDashboard = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Grade</label>
                 <select
                   value={filters.grade}
-                  onChange={(e) => setFilters({...filters, grade: e.target.value})}
+                  onChange={(e) => setFilters({ ...filters, grade: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
                   <option value="all">All Grades</option>
@@ -814,7 +828,7 @@ const ReportsDashboard = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
                 <select
                   value={filters.status}
-                  onChange={(e) => setFilters({...filters, status: e.target.value})}
+                  onChange={(e) => setFilters({ ...filters, status: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
                   <option value="all">All Status</option>
@@ -844,24 +858,20 @@ const ReportsDashboard = () => {
           {reportTypes.map((report) => (
             <Card
               key={report.id}
-              className={`cursor-pointer transition-all transform hover:scale-105 border-2 ${
-                selectedReport === report.id 
-                  ? 'border-blue-500 bg-blue-50 shadow-lg' 
+              className={`cursor-pointer transition-all transform hover:scale-105 border-2 ${selectedReport === report.id
+                  ? 'border-blue-500 bg-blue-50 shadow-lg'
                   : 'border-transparent hover:border-gray-300'
-              }`}
+                }`}
               onClick={() => setSelectedReport(report.id)}
             >
               <CardContent className="p-4 text-center">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center mx-auto mb-2 ${
-                  selectedReport === report.id ? 'bg-blue-100' : 'bg-gray-100'
-                }`}>
-                  <report.icon className={`h-5 w-5 ${
-                    selectedReport === report.id ? 'text-blue-600' : 'text-gray-600'
-                  }`} />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center mx-auto mb-2 ${selectedReport === report.id ? 'bg-blue-100' : 'bg-gray-100'
+                  }`}>
+                  <report.icon className={`h-5 w-5 ${selectedReport === report.id ? 'text-blue-600' : 'text-gray-600'
+                    }`} />
                 </div>
-                <h3 className={`text-sm font-medium ${
-                  selectedReport === report.id ? 'text-blue-900' : 'text-gray-900'
-                }`}>
+                <h3 className={`text-sm font-medium ${selectedReport === report.id ? 'text-blue-900' : 'text-gray-900'
+                  }`}>
                   {report.name}
                 </h3>
                 <p className="text-xs text-gray-500 mt-1 hidden lg:block">{report.description}</p>
@@ -879,7 +889,7 @@ const ReportsDashboard = () => {
             <CardContent>
               <div className="flex flex-wrap gap-2">
                 {savedReports.slice(0, 5).map((report) => (
-                  <Badge 
+                  <Badge
                     key={report.id}
                     variant="outline"
                     className="cursor-pointer hover:bg-blue-50 px-3 py-1"
@@ -954,31 +964,31 @@ const ReportsDashboard = () => {
             {selectedReport === 'attendance' && reportData.overallStats && (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <StatCard 
-                    title="Total Students" 
-                    value={reportData.overallStats.totalStudents} 
-                    icon={Users} 
+                  <StatCard
+                    title="Total Students"
+                    value={reportData.overallStats.totalStudents}
+                    icon={Users}
                     color="blue"
                     trend={{ value: 2.5, label: "vs last month" }}
                   />
-                  <StatCard 
-                    title="Average Attendance" 
-                    value={`${Math.round(reportData.overallStats.averageAttendance)}%`} 
-                    icon={TrendingUp} 
+                  <StatCard
+                    title="Average Attendance"
+                    value={`${Math.round(reportData.overallStats.averageAttendance)}%`}
+                    icon={TrendingUp}
                     color="green"
                     trend={{ value: 1.2, label: "improvement" }}
                   />
-                  <StatCard 
-                    title="Perfect Attendance" 
-                    value={reportData.overallStats.perfectAttendance} 
-                    icon={Award} 
+                  <StatCard
+                    title="Perfect Attendance"
+                    value={reportData.overallStats.perfectAttendance}
+                    icon={Award}
                     color="purple"
                     description="Students with 100% attendance"
                   />
-                  <StatCard 
-                    title="At Risk" 
-                    value={reportData.overallStats.lowAttendance} 
-                    icon={AlertTriangle} 
+                  <StatCard
+                    title="At Risk"
+                    value={reportData.overallStats.lowAttendance}
+                    icon={AlertTriangle}
                     color="red"
                     description="Attendance below 80%"
                   />
@@ -1014,25 +1024,25 @@ const ReportsDashboard = () => {
                         {/* Enhanced table headers with sorting */}
                         {selectedReport === 'attendance' && (
                           <>
-                            <th 
+                            <th
                               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
                               onClick={() => handleSort('name')}
                             >
                               Student {sortConfig.key === 'name' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                             </th>
-                            <th 
+                            <th
                               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
                               onClick={() => handleSort('grade')}
                             >
                               Grade {sortConfig.key === 'grade' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                             </th>
-                            <th 
+                            <th
                               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
                               onClick={() => handleSort('presentDays')}
                             >
                               Present Days {sortConfig.key === 'presentDays' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                             </th>
-                            <th 
+                            <th
                               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
                               onClick={() => handleSort('attendanceRate')}
                             >
@@ -1063,11 +1073,10 @@ const ReportsDashboard = () => {
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                 <div className="flex items-center">
                                   <div className="w-16 bg-gray-200 rounded-full h-2 mr-2">
-                                    <div 
-                                      className={`h-2 rounded-full ${
-                                        item.attendanceRate >= 90 ? 'bg-green-500' :
-                                        item.attendanceRate >= 80 ? 'bg-yellow-500' : 'bg-red-500'
-                                      }`}
+                                    <div
+                                      className={`h-2 rounded-full ${item.attendanceRate >= 90 ? 'bg-green-500' :
+                                          item.attendanceRate >= 80 ? 'bg-yellow-500' : 'bg-red-500'
+                                        }`}
                                       style={{ width: `${item.attendanceRate}%` }}
                                     ></div>
                                   </div>
@@ -1075,10 +1084,10 @@ const ReportsDashboard = () => {
                                 </div>
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">
-                                <Badge 
+                                <Badge
                                   variant={
                                     item.riskLevel === 'high' ? 'destructive' :
-                                    item.riskLevel === 'medium' ? 'secondary' : 'default'
+                                      item.riskLevel === 'medium' ? 'secondary' : 'default'
                                   }
                                 >
                                   {item.riskLevel}

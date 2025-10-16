@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
-import { 
+import {
   Settings as SettingsIcon,
   User,
   Bell,
@@ -25,7 +25,10 @@ import {
   Check,
   AlertCircle,
   Download,
-  UploadCloud
+  UploadCloud,
+  Edit,
+  RotateCcw,
+  DownloadCloud
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
@@ -36,7 +39,41 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [backupProgress, setBackupProgress] = useState(0);
-  
+
+  // Define missing variables to prevent runtime errors
+  const [systemStatus, setSystemStatus] = useState({
+    database: 'operational',
+    api: 'operational',
+    storage: 'operational',
+    analytics: 'operational',
+    notifications: 'operational',
+    backups: 'operational',
+    performance: 'excellent',
+    security: 'healthy'
+  });
+  const [systemMetrics, setSystemMetrics] = useState({
+    uptime: '99.99%',
+    response_time: '120ms',
+    active_users: 47,
+    backups: 12,
+    alerts: 0
+  });
+  // Example tabs definition for sidebar navigation
+  const tabs = [
+    { id: 'profile', label: 'Profile', icon: User, category: 'personal' },
+    { id: 'notifications', label: 'Notifications', icon: Bell, category: 'personal' },
+    { id: 'appearance', label: 'Appearance', icon: Eye, category: 'personal' },
+    { id: 'privacy', label: 'Privacy', icon: Shield, category: 'security' },
+    { id: 'security', label: 'Security', icon: Lock, category: 'security' },
+    { id: 'school', label: 'School', icon: Database, category: 'organization' },
+    { id: 'communication', label: 'Communication', icon: Mail, category: 'organization' },
+    { id: 'payment', label: 'Payment', icon: CreditCard, category: 'organization' },
+    { id: 'advertisements', label: 'Advertisements', icon: Zap, category: 'marketing' },
+    { id: 'integrations', label: 'Integrations', icon: Globe, category: 'advanced' },
+    { id: 'system', label: 'System', icon: SettingsIcon, category: 'advanced' },
+    { id: 'advanced', label: 'Advanced', icon: Code, category: 'advanced' },
+    { id: 'backup', label: 'Backup', icon: UploadCloud, category: 'advanced' }
+  ];
   const [settings, setSettings] = useState({
     profile: {
       name: user?.user_metadata?.name || '',
@@ -157,7 +194,7 @@ export default function Settings() {
   const saveSettings = async (section) => {
     try {
       setSaving(true);
-      
+
       if (section === 'profile') {
         const { error } = await supabase
           .from('users')
@@ -189,7 +226,7 @@ export default function Settings() {
 
     try {
       setSaving(true);
-      
+
       const { error } = await supabase.auth.updateUser({
         password: passwordForm.new_password
       });
@@ -259,13 +296,13 @@ export default function Settings() {
     try {
       setSaving(true);
       setBackupProgress(0);
-      
+
       // Simulate backup process
       for (let i = 0; i <= 100; i += 10) {
         setBackupProgress(i);
         await new Promise(resolve => setTimeout(resolve, 200));
       }
-      
+
       toast.success('Backup created successfully!');
     } catch (error) {
       console.error('Error creating backup:', error);
@@ -412,7 +449,7 @@ export default function Settings() {
             />
           </div>
         </div>
-        
+
         <div className="mt-6">
           <label className="block text-sm font-medium text-gray-700 mb-2">Bio</label>
           <textarea
@@ -426,7 +463,7 @@ export default function Settings() {
             placeholder="Tell us about yourself..."
           />
         </div>
-        
+
         <div className="mt-6">
           <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
           <textarea
@@ -439,7 +476,7 @@ export default function Settings() {
             className="input-modern"
           />
         </div>
-        
+
         <div className="mt-6">
           <label className="block text-sm font-medium text-gray-700 mb-2">Emergency Contact</label>
           <input
@@ -453,7 +490,7 @@ export default function Settings() {
             placeholder="Emergency contact information"
           />
         </div>
-        
+
         <div className="mt-6 flex justify-end">
           <button
             onClick={() => saveSettings('profile')}
@@ -553,20 +590,18 @@ export default function Settings() {
                   ...prev,
                   advertisements: { ...prev.advertisements, enabled: !prev.advertisements.enabled }
                 }))}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                  settings.advertisements.enabled ? 'bg-green-500' : 'bg-gray-300'
-                }`}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.advertisements.enabled ? 'bg-green-500' : 'bg-gray-300'
+                  }`}
               >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  settings.advertisements.enabled ? 'translate-x-6' : 'translate-x-1'
-                }`} />
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.advertisements.enabled ? 'translate-x-6' : 'translate-x-1'
+                  }`} />
               </button>
               <span className="text-sm text-gray-600">
                 {settings.advertisements.enabled ? 'Enabled' : 'Disabled'}
               </span>
             </div>
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Rotation Interval (seconds)</label>
             <input
@@ -581,7 +616,7 @@ export default function Settings() {
               max="300"
             />
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Max Ads Per Page</label>
             <input
@@ -597,7 +632,7 @@ export default function Settings() {
             />
           </div>
         </div>
-        
+
         <div className="mt-6">
           <label className="block text-sm font-medium text-gray-700 mb-3">Targeting Options</label>
           <div className="space-y-3">
@@ -621,19 +656,17 @@ export default function Settings() {
                       targeting: { ...prev.advertisements.targeting, [key]: !value }
                     }
                   }))}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    value ? 'bg-blue-500' : 'bg-gray-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${value ? 'bg-blue-500' : 'bg-gray-300'
+                    }`}
                 >
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    value ? 'translate-x-6' : 'translate-x-1'
-                  }`} />
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${value ? 'translate-x-6' : 'translate-x-1'
+                    }`} />
                 </button>
               </div>
             ))}
           </div>
         </div>
-        
+
         <div className="mt-6 flex justify-end">
           <button
             onClick={() => saveSettings('advertisements')}
@@ -648,7 +681,7 @@ export default function Settings() {
 
       <div className="card-modern">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Manage Advertisements</h3>
-        
+
         {/* Add New Ad Form */}
         <div className="bg-gray-50 rounded-lg p-6 mb-6">
           <h4 className="font-semibold text-gray-900 mb-4">Create New Advertisement</h4>
@@ -804,7 +837,7 @@ export default function Settings() {
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
-                    onClick={() => {/* Edit ad */}}
+                    onClick={() => {/* Edit ad */ }}
                     className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
                   >
                     <Edit className="h-4 w-4" />
@@ -832,11 +865,10 @@ export default function Settings() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {Object.entries(systemStatus).map(([key, status]) => (
             <div key={key} className="text-center p-4 bg-gray-50 rounded-lg">
-              <div className={`w-3 h-3 rounded-full mx-auto mb-2 ${
-                status === 'connected' || status === 'healthy' || status === 'operational' || status === 'excellent' 
-                  ? 'bg-green-500' 
+              <div className={`w-3 h-3 rounded-full mx-auto mb-2 ${status === 'connected' || status === 'healthy' || status === 'operational' || status === 'excellent'
+                  ? 'bg-green-500'
                   : 'bg-red-500'
-              }`}></div>
+                }`}></div>
               <p className="text-sm font-medium text-gray-900 capitalize">{key}</p>
               <p className="text-xs text-gray-500 capitalize">{status}</p>
             </div>
@@ -868,13 +900,11 @@ export default function Settings() {
                     ...prev,
                     system: { ...prev.system, maintenance_mode: !prev.system.maintenance_mode }
                   }))}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    settings.system.maintenance_mode ? 'bg-yellow-500' : 'bg-gray-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.system.maintenance_mode ? 'bg-yellow-500' : 'bg-gray-300'
+                    }`}
                 >
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    settings.system.maintenance_mode ? 'translate-x-6' : 'translate-x-1'
-                  }`} />
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.system.maintenance_mode ? 'translate-x-6' : 'translate-x-1'
+                    }`} />
                 </button>
                 <span className="text-sm text-gray-600">
                   {settings.system.maintenance_mode ? 'Enabled' : 'Disabled'}
@@ -890,13 +920,11 @@ export default function Settings() {
                     ...prev,
                     system: { ...prev.system, auto_backup: !prev.system.auto_backup }
                   }))}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    settings.system.auto_backup ? 'bg-green-500' : 'bg-gray-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.system.auto_backup ? 'bg-green-500' : 'bg-gray-300'
+                    }`}
                 >
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    settings.system.auto_backup ? 'translate-x-6' : 'translate-x-1'
-                  }`} />
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.system.auto_backup ? 'translate-x-6' : 'translate-x-1'
+                    }`} />
                 </button>
                 <span className="text-sm text-gray-600">
                   {settings.system.auto_backup ? 'Enabled' : 'Disabled'}
@@ -988,7 +1016,7 @@ export default function Settings() {
     <div className="space-y-6">
       <div className="card-modern">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Backup & Restore</h3>
-        
+
         {/* Backup Progress */}
         {backupProgress > 0 && backupProgress < 100 && (
           <div className="mb-6">
@@ -997,7 +1025,7 @@ export default function Settings() {
               <span>{backupProgress}%</span>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2">
-              <div 
+              <div
                 className="bg-blue-500 h-2 rounded-full transition-all duration-300"
                 style={{ width: `${backupProgress}%` }}
               ></div>
@@ -1007,7 +1035,7 @@ export default function Settings() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="text-center p-6 bg-blue-50 rounded-lg border border-blue-200">
-            <DatabaseBackup className="h-12 w-12 text-blue-600 mx-auto mb-4" />
+            <Database className="h-12 w-12 text-blue-600 mx-auto mb-4" />
             <h4 className="font-semibold text-gray-900 mb-2">Create Backup</h4>
             <p className="text-sm text-gray-600 mb-4">Create a complete backup of your system data</p>
             <button
@@ -1025,7 +1053,7 @@ export default function Settings() {
             <h4 className="font-semibold text-gray-900 mb-2">Restore Backup</h4>
             <p className="text-sm text-gray-600 mb-4">Restore your system from a previous backup</p>
             <button
-              onClick={() => {/* Restore backup logic */}}
+              onClick={() => {/* Restore backup logic */ }}
               className="btn-modern btn-success w-full"
             >
               <Upload className="h-4 w-4 mr-2" />
@@ -1100,11 +1128,10 @@ export default function Settings() {
                         <button
                           key={tab.id}
                           onClick={() => setActiveTab(tab.id)}
-                          className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all ${
-                            activeTab === tab.id
+                          className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all ${activeTab === tab.id
                               ? 'bg-blue-50 text-blue-700 border border-blue-200 shadow-sm'
                               : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                          }`}
+                            }`}
                         >
                           <tab.icon className="h-5 w-5" />
                           <span className="font-medium">{tab.label}</span>

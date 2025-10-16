@@ -4,13 +4,13 @@ import DashboardHeader from '../../components/DashboardHeader';
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
 import useDashboardData from '../../hooks/useDashboardData';
-import { 
-  Bus, 
-  MapPin, 
-  Users, 
-  Clock, 
-  CheckCircle, 
-  XCircle, 
+import {
+  Bus,
+  MapPin,
+  Users,
+  Clock,
+  CheckCircle,
+  XCircle,
   AlertTriangle,
   Play,
   Pause,
@@ -56,6 +56,8 @@ import { Progress } from '../../components/ui/progress';
 import { toast } from 'sonner';
 
 const DriverDashboard = () => {
+  // Fallback for studentsData to prevent runtime errors
+  const studentsData = students || [];
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -232,7 +234,7 @@ const DriverDashboard = () => {
     try {
       setLoading(true);
       setRefreshing(true);
-      
+
       // Fetch driver profile
       const { data: driverData, error: driverError } = await supabase
         .from('users')
@@ -337,7 +339,7 @@ const DriverDashboard = () => {
       // Fetch historical trip data
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      
+
       const { data: historicalTrips, error: historyError } = await supabase
         .from('trips')
         .select('*')
@@ -453,7 +455,7 @@ const DriverDashboard = () => {
     if (vehicle?.maintenance_info?.nextService) {
       const nextService = new Date(vehicle.maintenance_info.nextService);
       const daysUntilService = Math.ceil((nextService - new Date()) / (1000 * 60 * 60 * 24));
-      
+
       if (daysUntilService <= 7) {
         alerts.push({
           id: 'maintenance-due',
@@ -507,10 +509,10 @@ const DriverDashboard = () => {
         .single();
 
       if (error) throw error;
-      
+
       setCurrentTrip(data);
       setTripStatus('heading_out');
-      
+
       // Create initial attendance records
       const attendanceRecords = students
         .filter(student => student.route_id === routeId)
@@ -551,7 +553,7 @@ const DriverDashboard = () => {
         .eq('id', currentTrip.id);
 
       if (error) throw error;
-      
+
       setTripStatus(newStatus);
       toast.success(`Trip status updated to ${newStatus}`);
     } catch (error) {
@@ -564,8 +566,8 @@ const DriverDashboard = () => {
     if (!currentTrip) return;
 
     try {
-      const endMileage = (assignedVehicle?.maintenance_info?.mileage || 0) + 
-                        (currentTrip.route?.distance || 0);
+      const endMileage = (assignedVehicle?.maintenance_info?.mileage || 0) +
+        (currentTrip.route?.distance || 0);
 
       const { error } = await supabase
         .from('trips')
@@ -579,7 +581,7 @@ const DriverDashboard = () => {
         .eq('id', currentTrip.id);
 
       if (error) throw error;
-      
+
       if (assignedVehicle) {
         await supabase
           .from('vehicles')
@@ -591,7 +593,7 @@ const DriverDashboard = () => {
           })
           .eq('id', assignedVehicle.id);
       }
-      
+
       setCurrentTrip(null);
       setTripStatus('ready');
       toast.success('Trip completed successfully');
@@ -607,7 +609,7 @@ const DriverDashboard = () => {
     try {
       const today = new Date().toISOString().split('T')[0];
       const student = students.find(s => s.id === studentId);
-      
+
       const { error } = await supabase
         .from('attendance')
         .upsert([{
@@ -627,7 +629,7 @@ const DriverDashboard = () => {
         });
 
       if (error) throw error;
-      
+
       if (status === 'absent' && student?.parent) {
         // Send notification to parent
         await supabase
@@ -641,7 +643,7 @@ const DriverDashboard = () => {
             school_id: user?.school_id
           }]);
       }
-      
+
       toast.success(`${student?.name} marked as ${status} at ${new Date().toLocaleTimeString()}`);
       fetchData();
     } catch (error) {
@@ -668,7 +670,7 @@ const DriverDashboard = () => {
           vehicle_id: assignedVehicle?.id,
           type: type,
           description: description,
-          location: currentLocation ? 
+          location: currentLocation ?
             `${currentLocation.latitude}, ${currentLocation.longitude}` : 'Unknown',
           status: 'active',
           school_id: user?.school_id,
@@ -709,7 +711,7 @@ const DriverDashboard = () => {
     // Simplified: Check if we're near school coordinates
     const schoolLat = -1.2921; // Nairobi coordinates
     const schoolLng = 36.8219;
-    
+
     const distance = calculateDistance(
       currentLocation.latitude,
       currentLocation.longitude,
@@ -727,11 +729,11 @@ const DriverDashboard = () => {
     const R = 6371; // Earth's radius in km
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
   };
 
@@ -742,20 +744,18 @@ const DriverDashboard = () => {
 
   // UI Components
   const StatCard = ({ title, value, icon: Icon, color = "blue", description, trend, onClick }) => (
-    <Card 
-      className={`p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border-2 ${
-        `border-${color}-200 bg-gradient-to-br from-${color}-50 to-white`
-      } hover:scale-105`}
+    <Card
+      className={`p-6 hover:shadow-lg transition-all duration-300 cursor-pointer border-2 ${`border-${color}-200 bg-gradient-to-br from-${color}-50 to-white`
+        } hover:scale-105`}
       onClick={onClick}
       style={{
-        background: `linear-gradient(135deg, ${
-          color === 'blue' ? '#dbeafe' : 
-          color === 'green' ? '#dcfce7' : 
-          color === 'purple' ? '#f3e8ff' : '#fef3c7'
-        }, white)`,
-        borderColor: color === 'blue' ? '#bfdbfe' : 
-                    color === 'green' ? '#bbf7d0' : 
-                    color === 'purple' ? '#e9d5ff' : '#fde68a'
+        background: `linear-gradient(135deg, ${color === 'blue' ? '#dbeafe' :
+            color === 'green' ? '#dcfce7' :
+              color === 'purple' ? '#f3e8ff' : '#fef3c7'
+          }, white)`,
+        borderColor: color === 'blue' ? '#bfdbfe' :
+          color === 'green' ? '#bbf7d0' :
+            color === 'purple' ? '#e9d5ff' : '#fde68a'
       }}
     >
       <div className="flex items-center justify-between">
@@ -782,10 +782,9 @@ const DriverDashboard = () => {
   );
 
   const QuickActionCard = ({ title, description, icon: Icon, color = "blue", onClick, urgent = false }) => (
-    <Card 
-      className={`p-4 cursor-pointer hover:shadow-md transition-all duration-300 border-2 hover:scale-105 ${
-        urgent ? 'border-red-200 bg-red-50' : 'border-gray-200'
-      }`}
+    <Card
+      className={`p-4 cursor-pointer hover:shadow-md transition-all duration-300 border-2 hover:scale-105 ${urgent ? 'border-red-200 bg-red-50' : 'border-gray-200'
+        }`}
       onClick={onClick}
     >
       <div className="flex items-center space-x-3">
@@ -805,23 +804,20 @@ const DriverDashboard = () => {
     <div className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
       <div className="flex items-center space-x-4">
         <div className="flex items-center space-x-2">
-          <div className={`w-3 h-3 rounded-full ${
-            realTimeData.gpsStatus === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-red-500'
-          }`}></div>
+          <div className={`w-3 h-3 rounded-full ${realTimeData.gpsStatus === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-red-500'
+            }`}></div>
           <span className="text-sm font-medium text-gray-700">GPS: {realTimeData.gpsStatus}</span>
         </div>
         <div className="flex items-center space-x-2">
-          <Wifi className={`h-4 w-4 ${
-            realTimeData.networkStrength > 3 ? 'text-green-500' : 
-            realTimeData.networkStrength > 1 ? 'text-yellow-500' : 'text-red-500'
-          }`} />
+          <Wifi className={`h-4 w-4 ${realTimeData.networkStrength > 3 ? 'text-green-500' :
+              realTimeData.networkStrength > 1 ? 'text-yellow-500' : 'text-red-500'
+            }`} />
           <span className="text-sm text-gray-600">Network</span>
         </div>
         <div className="flex items-center space-x-2">
-          <Battery className={`h-4 w-4 ${
-            realTimeData.batteryLevel > 50 ? 'text-green-500' : 
-            realTimeData.batteryLevel > 20 ? 'text-yellow-500' : 'text-red-500'
-          }`} />
+          <Battery className={`h-4 w-4 ${realTimeData.batteryLevel > 50 ? 'text-green-500' :
+              realTimeData.batteryLevel > 20 ? 'text-yellow-500' : 'text-red-500'
+            }`} />
           <span className="text-sm text-gray-600">{realTimeData.batteryLevel}%</span>
         </div>
         {currentLocation && (
@@ -893,11 +889,11 @@ const DriverDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-green-50">
-      <DashboardHeader 
-        title="Driver Dashboard" 
+      <DashboardHeader
+        title="Driver Dashboard"
         subtitle="Manage routes, trips, and student transportation"
       />
-      
+
       {/* Enhanced Header */}
       <div className="bg-white/80 backdrop-blur-sm border-b border-gray-200/60 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -962,32 +958,32 @@ const DriverDashboard = () => {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 mt-6">
-          <StatCard 
-            title="Assigned Students" 
-            value={driverStats.totalStudents} 
-            icon={Users} 
+          <StatCard
+            title="Assigned Students"
+            value={driverStats.totalStudents}
+            icon={Users}
             color="blue"
             description="On your routes"
           />
-          <StatCard 
-            title="Present Today" 
-            value={driverStats.presentToday} 
-            icon={CheckCircle} 
+          <StatCard
+            title="Present Today"
+            value={driverStats.presentToday}
+            icon={CheckCircle}
             color="green"
             description={`${driverStats.totalStudents > 0 ? Math.round((driverStats.presentToday / driverStats.totalStudents) * 100) : 0}% attendance`}
             trend={2.5}
           />
-          <StatCard 
-            title="Safety Score" 
-            value={driverStats.safetyScore} 
-            icon={Shield} 
+          <StatCard
+            title="Safety Score"
+            value={driverStats.safetyScore}
+            icon={Shield}
             color="purple"
             description="Excellent driving"
           />
-          <StatCard 
-            title="Driver Rating" 
-            value={driverStats.rating} 
-            icon={Star} 
+          <StatCard
+            title="Driver Rating"
+            value={driverStats.rating}
+            icon={Star}
             color="yellow"
             description="Based on 47 reviews"
           />
@@ -1130,9 +1126,8 @@ const DriverDashboard = () => {
                       <div className="space-y-3">
                         {alerts.map((alert) => (
                           <div key={alert.id} className="flex items-start space-x-3 p-3 bg-white rounded-lg border border-red-200 hover:bg-red-50 transition-colors duration-200">
-                            <AlertTriangle className={`h-5 w-5 mt-0.5 flex-shrink-0 ${
-                              alert.priority === 'high' ? 'text-red-600' : 'text-yellow-600'
-                            }`} />
+                            <AlertTriangle className={`h-5 w-5 mt-0.5 flex-shrink-0 ${alert.priority === 'high' ? 'text-red-600' : 'text-yellow-600'
+                              }`} />
                             <div className="flex-1">
                               <p className="font-medium text-gray-900">{alert.title}</p>
                               <p className="text-sm text-gray-700">{alert.message}</p>
@@ -1199,8 +1194,8 @@ const DriverDashboard = () => {
                 <CardTitle className="flex items-center justify-between">
                   <span>Assigned Students ({students.length})</span>
                   <div className="flex items-center space-x-2">
-                    <Button 
-                      variant="outline" 
+                    <Button
+                      variant="outline"
                       size="sm"
                       onClick={() => setAttendanceModal(true)}
                       className="transition-all duration-200 hover:scale-105"
@@ -1232,10 +1227,10 @@ const DriverDashboard = () => {
                             <p className="text-sm text-gray-500 truncate">{student.grade} - Class {student.class}</p>
                             <p className="text-xs text-gray-400">ID: {student.student_id}</p>
                             {studentAttendance && (
-                              <Badge 
+                              <Badge
                                 variant={
                                   studentAttendance.status === 'present' ? 'default' :
-                                  studentAttendance.status === 'absent' ? 'destructive' : 'secondary'
+                                    studentAttendance.status === 'absent' ? 'destructive' : 'secondary'
                                 }
                                 className="mt-1"
                               >
@@ -1300,14 +1295,14 @@ const DriverDashboard = () => {
                             )}
                           </p>
                           <div className="mt-4 flex space-x-2 justify-center">
-                            <Button 
+                            <Button
                               className="bg-blue-600 hover:bg-blue-700 transition-all duration-200 hover:scale-105"
                               onClick={startGPSTracking}
                             >
                               <Satellite className="h-4 w-4 mr-2" />
                               Refresh GPS
                             </Button>
-                            <Button 
+                            <Button
                               variant="outline"
                               onClick={() => setEmergencyModal(true)}
                               className="transition-all duration-200 hover:scale-105"
@@ -1321,7 +1316,7 @@ const DriverDashboard = () => {
                     </CardContent>
                   </Card>
                 </div>
-                
+
                 <div className="space-y-6">
                   <Card className="border-0 shadow-lg">
                     <CardHeader>
@@ -1347,11 +1342,10 @@ const DriverDashboard = () => {
                           {[...Array(5)].map((_, i) => (
                             <div
                               key={i}
-                              className={`w-2 h-3 rounded-sm transition-all duration-300 ${
-                                i < realTimeData.networkStrength 
-                                  ? 'bg-green-500' 
+                              className={`w-2 h-3 rounded-sm transition-all duration-300 ${i < realTimeData.networkStrength
+                                  ? 'bg-green-500'
                                   : 'bg-gray-300'
-                              }`}
+                                }`}
                             />
                           ))}
                         </div>
@@ -1359,16 +1353,15 @@ const DriverDashboard = () => {
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">Battery Level</span>
                         <div className="flex items-center space-x-2">
-                          <Battery className={`h-4 w-4 ${
-                            realTimeData.batteryLevel > 50 ? 'text-green-500' : 
-                            realTimeData.batteryLevel > 20 ? 'text-yellow-500' : 'text-red-500'
-                          }`} />
+                          <Battery className={`h-4 w-4 ${realTimeData.batteryLevel > 50 ? 'text-green-500' :
+                              realTimeData.batteryLevel > 20 ? 'text-yellow-500' : 'text-red-500'
+                            }`} />
                           <span className="text-sm font-medium">{realTimeData.batteryLevel}%</span>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="border-0 shadow-lg">
                     <CardHeader>
                       <CardTitle className="flex items-center">
@@ -1378,24 +1371,24 @@ const DriverDashboard = () => {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-3">
-                        <Button 
-                          className="w-full justify-start transition-all duration-200 hover:scale-105" 
+                        <Button
+                          className="w-full justify-start transition-all duration-200 hover:scale-105"
                           variant="outline"
                           onClick={() => window.open(`https://maps.google.com/?q=${currentLocation?.latitude},${currentLocation?.longitude}`, '_blank')}
                         >
                           <Navigation className="h-4 w-4 mr-2" />
                           Open in Maps
                         </Button>
-                        <Button 
-                          className="w-full justify-start transition-all duration-200 hover:scale-105" 
+                        <Button
+                          className="w-full justify-start transition-all duration-200 hover:scale-105"
                           variant="outline"
                           onClick={() => setSelectedTab('routes')}
                         >
                           <Route className="h-4 w-4 mr-2" />
                           View Route Details
                         </Button>
-                        <Button 
-                          className="w-full justify-start transition-all duration-200 hover:scale-105" 
+                        <Button
+                          className="w-full justify-start transition-all duration-200 hover:scale-105"
                           variant="outline"
                           onClick={() => updateVehicleLocation(currentLocation?.latitude, currentLocation?.longitude)}
                         >
@@ -1413,7 +1406,7 @@ const DriverDashboard = () => {
                   <Navigation className="h-16 w-16 text-gray-400 mx-auto mb-4" />
                   <h3 className="text-lg font-medium text-gray-900 mb-2">No Vehicle Assigned</h3>
                   <p className="text-gray-500 mb-6">Contact the school administration to get a vehicle assigned for live tracking.</p>
-                  <Button 
+                  <Button
                     onClick={() => window.location.href = '/driver/support'}
                     className="transition-all duration-200 hover:scale-105"
                   >
@@ -1459,10 +1452,10 @@ const DriverDashboard = () => {
                         </div>
                         <div className="flex items-center space-x-2">
                           {studentAttendance ? (
-                            <Badge 
+                            <Badge
                               variant={
                                 studentAttendance.status === 'present' ? 'default' :
-                                studentAttendance.status === 'absent' ? 'destructive' : 'secondary'
+                                  studentAttendance.status === 'absent' ? 'destructive' : 'secondary'
                               }
                             >
                               {studentAttendance.status} at {new Date(studentAttendance.marked_at).toLocaleTimeString()}
@@ -1511,7 +1504,7 @@ const DriverDashboard = () => {
                   <XCircle className="h-5 w-5" />
                 </Button>
               </div>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Emergency Type</label>
@@ -1527,7 +1520,7 @@ const DriverDashboard = () => {
                     <option value="other">Other Emergency</option>
                   </select>
                 </div>
-                
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
                   <textarea
@@ -1544,7 +1537,7 @@ const DriverDashboard = () => {
                     </p>
                   </div>
                 )}
-                
+
                 <div className="flex justify-end space-x-3 pt-4">
                   <Button
                     variant="outline"
@@ -1576,7 +1569,7 @@ const DriverDashboard = () => {
                 <span className="text-sm font-medium">All Systems Operational</span>
               </div>
             </div>
-            
+
             <div className="flex items-center space-x-2 text-gray-500 text-sm">
               <Clock className="h-4 w-4" />
               <span>Last updated: {new Date().toLocaleTimeString()}</span>

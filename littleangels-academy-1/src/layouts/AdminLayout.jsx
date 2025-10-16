@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Bus, 
-  FileText, 
-  Settings, 
-  Menu, 
-  X, 
-  LogOut, 
+import {
+  LayoutDashboard,
+  Users,
+  Bus,
+  FileText,
+  Settings,
+  Menu,
+  X,
+  LogOut,
   Bell,
   User,
   School,
@@ -168,8 +168,8 @@ const AdminLayout = () => {
           <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6">
             <div className="flex flex-1"></div>
             <div className="flex items-center gap-x-4 lg:gap-x-6">
-                <NotificationBell />
-                <DebugPanel />
+              <NotificationBell />
+              <DebugPanel />
 
               <div className="hidden lg:block lg:h-6 lg:w-px lg:bg-gray-200" />
 

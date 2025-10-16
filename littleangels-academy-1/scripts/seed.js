@@ -236,14 +236,14 @@ async function seed() {
         gps_device_id: 'GPS001',
         current_location: { lat: -1.2921, lng: 36.8219, address: 'Nairobi, Kenya' },
         status: 'active',
-        insurance: { 
-          provider: 'Jubilee Insurance', 
-          policyNumber: 'JUB123456', 
+        insurance: {
+          provider: 'Jubilee Insurance',
+          policyNumber: 'JUB123456',
           expiryDate: '2024-12-31',
           coverage: 'Comprehensive'
         },
-        licenses: { 
-          drivingLicense: 'DL123456', 
+        licenses: {
+          drivingLicense: 'DL123456',
           roadworthyCertificate: 'RW123456',
           psvLicense: 'PSV789012'
         },
@@ -268,14 +268,14 @@ async function seed() {
         gps_device_id: 'GPS002',
         current_location: { lat: -1.2921, lng: 36.8219, address: 'Nairobi, Kenya' },
         status: 'active',
-        insurance: { 
-          provider: 'CIC Insurance', 
-          policyNumber: 'CIC987654', 
+        insurance: {
+          provider: 'CIC Insurance',
+          policyNumber: 'CIC987654',
           expiryDate: '2024-11-30',
           coverage: 'Comprehensive'
         },
-        licenses: { 
-          drivingLicense: 'DL987654', 
+        licenses: {
+          drivingLicense: 'DL987654',
           roadworthyCertificate: 'RW987654',
           psvLicense: 'PSV345678'
         },
@@ -288,8 +288,8 @@ async function seed() {
         features: ['GPS Tracking', 'Air Conditioning', 'Safety Belts', 'First Aid Kit'],
         school_id: school.id
       }
-  ], { onConflict: 'plate_number' })
-  .select('*')
+    ], { onConflict: 'plate_number' })
+    .select('*')
   if (vehError) throw vehError
 
   // Routes
@@ -339,7 +339,7 @@ async function seed() {
   if (routeError) throw routeError
 
   // Students
-  const today = new Date().toISOString().slice(0,10)
+  const today = new Date().toISOString().slice(0, 10)
   const { data: students, error: stuError } = await supabase
     .from('students')
     .upsert([
@@ -354,9 +354,9 @@ async function seed() {
         parent_id: parents[0]?.id,
         teacher_id: teachers[0]?.id,
         route_id: routes[0].id,
-        address: { 
-          street: 'Kapsabet Road', 
-          city: 'Eldoret', 
+        address: {
+          street: 'Kapsabet Road',
+          city: 'Eldoret',
           county: 'Uasin Gishu',
           postalCode: '30100',
           coordinates: { lat: -0.2039, lng: 35.1053 }
@@ -396,9 +396,9 @@ async function seed() {
         parent_id: parents[1]?.id,
         teacher_id: teachers[1]?.id,
         route_id: routes[1].id,
-        address: { 
-          street: 'Pioneer Estate', 
-          city: 'Eldoret', 
+        address: {
+          street: 'Pioneer Estate',
+          city: 'Eldoret',
           county: 'Uasin Gishu',
           postalCode: '30100',
           coordinates: { lat: -0.2500, lng: 35.1500 }
@@ -584,11 +584,11 @@ async function seed() {
     },
     {
       key: 'notification_settings',
-      value: { 
-        smsEnabled: true, 
-        emailEnabled: true, 
+      value: {
+        smsEnabled: true,
+        emailEnabled: true,
         pushEnabled: true,
-        whatsappEnabled: false 
+        whatsappEnabled: false
       },
       category: 'notifications',
       description: 'Default notification preferences',
@@ -650,7 +650,7 @@ async function seed() {
       if (user.role === 'admin') role = 'admin'
       if (chat.name === 'Grade 3 Parents' && user.role === 'parent') role = 'member'
       if (chat.name === 'Staff Communication' && ['admin', 'teacher', 'driver'].includes(user.role)) role = 'member'
-      
+
       participants.push({
         chat_id: chat.id,
         user_id: user.id,
@@ -669,10 +669,10 @@ async function seed() {
   // Create sample messages
   const messages = []
   createdChats.forEach(chat => {
-    const chatUsers = users.filter(u => 
+    const chatUsers = users.filter(u =>
       participants.some(p => p.chat_id === chat.id && p.user_id === u.id)
     )
-    
+
     // Add 5-10 messages per chat
     for (let i = 0; i < Math.floor(Math.random() * 6) + 5; i++) {
       const sender = chatUsers[Math.floor(Math.random() * chatUsers.length)]
@@ -768,14 +768,14 @@ async function seed() {
   console.log(`   ⚙️ Settings: ${settings.length} comprehensive configurations`)
   console.log(`   💬 Chat System: ${createdChats.length} chats, ${messages.length} messages`)
   console.log(`   📈 Analytics: Complete performance metrics and KPIs`)
-  
+
   console.log('\n🔑 Login Credentials (All Features Ready):')
   console.log('   👨‍💼 Admin: admin@littleangels.ac.ke / admin123')
   console.log('   👨‍👩‍👧‍👦 Parent: weldonkorir305@gmail.com / parent123')
   console.log('   👨‍🏫 Teacher: sarah.mutai@littleangels.ac.ke / teacher123')
   console.log('   🚌 Driver: john.mwangi@littleangels.ac.ke / driver123')
   console.log('   💰 Accounts: grace.wanjiku@littleangels.ac.ke / accounts123')
-  
+
   console.log('\n🌟 Features Ready for Demo:')
   console.log('   ✅ Real-time GPS tracking with live maps')
   console.log('   ✅ WhatsApp-style chat system with file sharing')
@@ -787,7 +787,7 @@ async function seed() {
   console.log('   ✅ Emergency alert system')
   console.log('   ✅ Parent tracking and ETA calculations')
   console.log('   ✅ Driver dashboard with real-time updates')
-  
+
   console.log('\n🚀 The app is now FULLY FUNCTIONAL and ready for presentation!')
 }
 

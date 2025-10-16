@@ -12,7 +12,7 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 
 async function countForSchool(schoolId) {
-  const tables = ['students','vehicles','routes','messages']
+  const tables = ['students', 'vehicles', 'routes', 'messages']
   const res = {}
   for (const t of tables) {
     try {
